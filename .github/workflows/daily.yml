@@ -33,6 +33,9 @@ jobs:
       - name: Build the fundamentals page
         continue-on-error: true
         run: python fundamentals.py --build
+      - name: Build the watchlist page
+        continue-on-error: true
+        run: python watchlist.py
       - name: Prepare the website
         run: |
           mkdir -p site
@@ -40,6 +43,7 @@ jobs:
           cp sp500_screen_*.xlsx site/latest_screen.xlsx
           cp apple-touch-icon.png icon-192.png icon-512.png manifest.webmanifest site/
           cp fundamentals.html site/ 2>/dev/null || true
+          cp watchlist.html site/ 2>/dev/null || true
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
