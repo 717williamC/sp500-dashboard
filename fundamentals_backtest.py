@@ -438,8 +438,10 @@ def watchlist_rules(long):
 # Insider buying rules, fixed in advance. Each filter is kept only if it's at least as good as the
 # simpler rule on every check; the final rule is called a "suggested buy" only if it also clears the bar below.
 INSIDER_RULES = [("ins_any", "Insider buying alone"),
-                 ("ins_quality", "+ Quality 60+, at most 1 red flag, not losing money"),
-                 ("ins_quality_trend", "+ Stage 2 or uptrend")]
+                 ("ins_quality", "Insider buying + Quality filter"),
+                 ("ins_quality_trend", "Insider buying + Quality + trend filters")]
+CONTROL_LABELS = {"ins_quality": "Quality filter alone, no insider buying (comparison)",
+                  "ins_quality_trend": "Quality + trend filters alone, no insider buying (comparison)"}
 SUGGEST_MIN_EDGE = 0.5        # % per 3 months vs the average stock
 SUGGEST_MIN_YEARS = 0.6       # share of years with a positive edge
 INSIDER_MIN_YEAR = 15         # insider buys are rarer, so a year counts with 15+ observations
@@ -473,8 +475,12 @@ def insider_rules(long):
     base_crash = round(float((long.loc[long["has_ins_data"], "mdd_6M"] <= -0.20).mean() * 100), 1)
     q = long["Quality"]
     fund_ok = (q >= W.WATCH_MIN_QUALITY) & (long["nflags"] <= W.MAX_FLAGS) & ~long["losing"]
+    trend_ok = long["stage2"] | long["uptrend"]
     masks = {"ins_any": long["ins"], "ins_quality": long["ins"] & fund_ok,
-             "ins_quality_trend": long["ins"] & fund_ok & (long["stage2"] | long["uptrend"])}
+             "ins_quality_trend": long["ins"] & fund_ok & trend_ok}
+    # the same filters on stocks WITHOUT insider buying, same months: shows what the insiders themselves add
+    controls = {"ins_quality": fund_ok & ~long["ins"] & long["has_ins_data"],
+                "ins_quality_trend": fund_ok & trend_ok & ~long["ins"] & long["has_ins_data"]}
     out = {}
     for key, label in INSIDER_RULES:
         st = _rule_stats(long, masks[key], ex, ex6, INSIDER_MIN_YEAR)
@@ -487,9 +493,20 @@ def insider_rules(long):
             if out[key]["passes"]:
                 chosen = key
     c = out.get(chosen)
+    ctrl, adds, adds19 = None, None, None
+    if chosen in controls:
+        ctrl = _rule_stats(long, controls[chosen], ex, ex6)
+        if ctrl:
+            ctrl = {**ctrl, "label": CONTROL_LABELS[chosen], "crash_base": base_crash}
+            out["control"] = ctrl
+            adds = round(c["excess_3m"] - ctrl["excess_3m"], 2)
+            if c["excess_3m_2019"] is not None and ctrl["excess_3m_2019"] is not None:
+                adds19 = round(c["excess_3m_2019"] - ctrl["excess_3m_2019"], 2)
+    insiders_add = ctrl is None or (adds is not None and adds > 0 and adds19 is not None and adds19 > 0)
     proven = bool(c and c["excess_3m"] >= SUGGEST_MIN_EDGE and (c["years_share"] or 0) >= SUGGEST_MIN_YEARS
-                  and (c["excess_3m_2019"] or -1) > 0 and c["excess_6m"] > 0)
+                  and (c["excess_3m_2019"] or -1) > 0 and c["excess_6m"] > 0 and insiders_add)
     out["decision"] = {"rule": chosen, "label": c["label"] if c else None, "proven": proven,
+                       "insiders_add": adds, "insiders_add_2019": adds19, "insiders_add_ok": insiders_add,
                        "bar": {"edge": SUGGEST_MIN_EDGE, "years": SUGGEST_MIN_YEARS}}
     return out
 
@@ -576,9 +593,12 @@ def run(uni, membership, snaps, adj, close, splits, spy, factors=None, sess=None
     if "decision" in wl:
         print(f"Watchlist residual momentum filter: {wl['decision']['label'] or 'none adopted (keeping the current rule)'}")
     if ins:
-        for k, _ in INSIDER_RULES:
+        for k in [k for k, _ in INSIDER_RULES] + ["control"]:
             if k in ins:
                 print(f"  {ins[k]['label']}: {ins[k]}")
+        d = ins["decision"]
+        if d.get("insiders_add") is not None:
+            print(f"  Insiders add {d['insiders_add']:+.2f}% per 3 months over the same filters ({d['insiders_add_2019']}% after 2019)")
         print(f"Insider rule used: {ins['decision']['label']} -> {'SUGGESTED BUYS (cleared the bar)' if ins['decision']['proven'] else 'research list only (did not clear the bar)'}")
     return long, summary, cal, port
 
