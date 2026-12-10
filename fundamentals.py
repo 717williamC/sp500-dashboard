@@ -8,7 +8,7 @@ against the other companies in its own sector on:
   * Value      earnings yield, free-cash-flow yield, EBITDA / EV, sales / price, book / price
   * Quality    ROIC, ROE, operating margin, gross margin, cash conversion, margin stability
   * Strength   interest coverage, net debt / EBITDA, current ratio, debt / equity
-  * Growth     revenue growth (1y, 3y), EPS growth (1y, 3y)
+  * Growth     revenue growth (1y, 3y), earnings growth (1y, 3y; net income, so stock splits don't distort it)
 
 Banks, insurers and other Financials are scored on P/E, P/B, ROE, debt / equity
 and growth only (EV/EBITDA, margins and current ratio don't apply to them).
@@ -105,38 +105,50 @@ def _d(s):
     return datetime.strptime(s, "%Y-%m-%d").date()
 
 
-def _units(facts, tags, prefer=("USD", "USD/shares", "shares")):
-    """Rows for the first tag that has data, from 10-K / 10-Q type filings."""
+def _units(facts, tags, prefer=("USD", "USD/shares", "shares"), asof=None):
+    """All rows for a concept across its alternative tags, each marked with the tag's priority (0 = preferred).
+    Companies switch tags over the years (e.g. to the ASC 606 revenue tag in 2018), so every tag is kept
+    and, period by period, the preferred tag wins. With `asof`, only filings made by that date are used."""
+    out = []
     for ns in ("us-gaap", "ifrs-full"):
         block = facts.get("facts", {}).get(ns, {})
-        for tag in tags:
+        for p, tag in enumerate(tags):
             if tag not in block:
                 continue
             units = block[tag].get("units", {})
             for u in prefer:
-                rows = [x for x in units.get(u, []) if x.get("form") in FORMS]
+                rows = units.get(u)
                 if rows:
-                    return rows
-    return []
+                    for x in rows:
+                        if x.get("form") in FORMS and (asof is None or x.get("filed", "") <= asof):
+                            out.append({**x, "p": p})
+                    break
+    return out
+
+
+def _better(new, old):
+    """Preferred tag first; within a tag, the latest filing (restatements win)."""
+    return old is None or new["p"] < old["p"] or (new["p"] == old["p"] and new.get("filed", "") > old.get("filed", ""))
 
 
 def flow_series(rows):
-    """Keep the latest filing for each period (restatements win); split into fiscal years and year-to-date periods."""
+    """One value per period, then split into fiscal years and year-to-date periods."""
     best = {}
     for x in rows:
         if "start" not in x:
             continue
         key = (x["start"], x["end"])
-        if key not in best or x.get("filed", "") > best[key].get("filed", ""):
+        if _better(x, best.get(key)):
             best[key] = x
     annual, ytd = {}, []
     for (s, e), x in best.items():
         days = (_d(e) - _d(s)).days
         if 350 <= days <= 380:
-            annual[e] = x["val"]
+            if e not in annual or _better(x, annual[e]):
+                annual[e] = x
         elif 80 <= days < 350:
             ytd.append((_d(s), _d(e), x["val"]))
-    return dict(sorted(annual.items())), ytd
+    return {e: annual[e]["val"] for e in sorted(annual)}, ytd
 
 
 def ttm(annual, ytd):
@@ -158,38 +170,38 @@ def ttm(annual, ytd):
 
 
 def stock_latest(rows):
-    """Latest balance-sheet value (latest filing wins for each date) and the history."""
+    """Latest balance-sheet value (preferred tag, latest filing for each date)."""
     best = {}
     for x in rows:
         if "start" in x:
             continue
-        e = x["end"]
-        if e not in best or x.get("filed", "") > best[e].get("filed", ""):
-            best[e] = x
+        if _better(x, best.get(x["end"])):
+            best[x["end"]] = x
     if not best:
-        return None, None, {}
-    hist = {e: best[e]["val"] for e in sorted(best)}
+        return None, None
     e = max(best)
-    return best[e]["val"], e, hist
+    return best[e]["val"], e
 
 
-def shares_outstanding(facts):
-    """Cover-page share count from the latest filing, summed across share classes."""
+def shares_outstanding(facts, asof=None):
+    """Cover-page share count from the latest filing (as of `asof`), summed across share classes."""
     rows = facts.get("facts", {}).get("dei", {}).get("EntityCommonStockSharesOutstanding", {}).get("units", {}).get("shares", [])
+    rows = [x for x in rows if asof is None or x.get("filed", "") <= asof]
     if not rows:
-        return None
+        return None, None
     last_filed = max(x.get("filed", "") for x in rows)
     latest = [x for x in rows if x.get("filed", "") == last_filed]
     end = max(x["end"] for x in latest)
     vals = [x["val"] for x in latest if x["end"] == end]
-    return float(sum(vals)) if vals else None
+    return (float(sum(vals)) if vals else None), end
 
 
-def extract(facts):
-    """Everything the page needs from one company's SEC facts, as plain numbers."""
+def extract(facts, asof=None):
+    """Everything the page needs from one company's SEC facts, as plain numbers.
+    With `asof` (YYYY-MM-DD), uses only what had been filed by that date (for backtests)."""
     out = {"annual": {}, "ttm": {}, "bs": {}}
     for k in FLOWS:
-        annual, ytd = flow_series(_units(facts, CONCEPTS[k]))
+        annual, ytd = flow_series(_units(facts, CONCEPTS[k], asof=asof))
         if annual:
             out["annual"][k] = dict(list(annual.items())[-6:])
         if k != "dilshares":
@@ -199,12 +211,12 @@ def extract(facts):
                 if k == "revenue":
                     out["ttm_end"] = end
     for k in STOCKS:
-        v, end, hist = stock_latest(_units(facts, CONCEPTS[k]))
+        v, end = stock_latest(_units(facts, CONCEPTS[k], asof=asof))
         if v is not None:
             out["bs"][k] = v
             if k == "equity":
                 out["bs_end"] = end
-    out["shares"] = shares_outstanding(facts)
+    out["shares"], out["shares_end"] = shares_outstanding(facts, asof)
     if "gross" not in out["ttm"] and "revenue" in out["ttm"] and "cogs" in out["ttm"]:
         out["ttm"]["gross"] = out["ttm"]["revenue"] - out["ttm"]["cogs"]
     return out
@@ -258,7 +270,18 @@ def _cagr(series, years):
     return (b / a) ** (1 / years) - 1
 
 
-def compute(table, cache, prices):
+def _share_change(dil):
+    """3-year change in diluted share count; a jump of 1.8x or more (or a drop to 0.55x) is a stock split, not dilution."""
+    if len(dil) < 4 or not dil[-4]:
+        return np.nan
+    r = dil[-1] / dil[-4]
+    return np.nan if r >= 1.8 or r <= 0.55 else r - 1
+
+
+EQUAL_WEIGHTS = {"Value": 0.25, "Quality": 0.25, "Strength": 0.25, "Growth": 0.25}
+
+
+def compute(table, cache, prices, weights=None):
     rows = []
     comp = cache["companies"]
     for r in table.itertuples():
@@ -308,9 +331,9 @@ def compute(table, cache, prices):
             "debt_eq": _div(debt, eq) if _ok(eq) and eq > 0 else np.nan,
             # growth
             "rev_g1": _cagr(orv, 1), "rev_g3": _cagr(orv, 3),
-            "eps_g1": _cagr(an.get("eps", {}), 1), "eps_g3": _cagr(an.get("eps", {}), 3),
+            "eps_g1": _cagr(an.get("netinc", {}), 1), "eps_g3": _cagr(an.get("netinc", {}), 3),   # earnings growth (net income: unaffected by stock splits)
             "op_m_chg": (op_m_hist[-1] - float(np.mean(op_m_hist[-4:-1]))) if len(op_m_hist) >= 4 and not fin else np.nan,
-            "share_chg3": (dil[-1] / dil[-4] - 1) if len(dil) >= 4 and dil[-4] else np.nan,
+            "share_chg3": _share_change(dil),
             "fcf": fcf, "ni": ni if _ok(ni) else np.nan, "rev": rev,
             "hist": {k: an.get(k, {}) for k in ("revenue", "opinc", "netinc", "eps", "ocf", "capex")},
         }
@@ -334,7 +357,10 @@ def compute(table, cache, prices):
         ranks = pd.concat([pct(c, h) for c, h in cols], axis=1)
         need = np.where(df["fin"], 1, 2)            # Financials have fewer metrics that apply
         df[score] = ranks.mean(axis=1).where(ranks.notna().sum(axis=1) >= need)
-    df["Overall"] = df[list(parts)].mean(axis=1).where(df[list(parts)].notna().sum(axis=1) >= 3)
+    w = pd.Series(weights or EQUAL_WEIGHTS).reindex(list(parts)).fillna(0)
+    sc = df[list(parts)]
+    wsum = sc.notna().mul(w, axis=1).sum(axis=1)
+    df["Overall"] = (sc.fillna(0).mul(w, axis=1).sum(axis=1) / wsum.replace(0, np.nan)).where(sc.notna().sum(axis=1) >= 3)
     df["rank"] = df["Overall"].rank(ascending=False, method="min")
     df["sector_rank"] = df.groupby("sector")["Overall"].rank(ascending=False, method="min")
 
@@ -386,7 +412,7 @@ def _clean(v, nd=4):
     return v
 
 
-def build_page(df, asof, fetched, path=OUT_HTML):
+def build_page(df, asof, fetched, path=OUT_HTML, backtest=None, weights_used=None):
     cols = ["name", "sector", "industry", "price", "mcap", "fin", "period", "pe", "pb", "ps", "ev_ebitda", "fcf_yield",
             "gross_m", "op_m", "net_m", "roe", "roic", "cash_conv", "int_cov", "netdebt_ebitda", "cur_ratio",
             "debt_eq", "rev_g1", "rev_g3", "eps_g1", "eps_g3", "op_m_chg", "share_chg3",
@@ -400,7 +426,11 @@ def build_page(df, asof, fetched, path=OUT_HTML):
     med = df.groupby("sector")[keys].median()
     sectors = [{"s": s, **{c: _clean(med.loc[s, c]) for c in keys}, "n": int((df["sector"] == s).sum())} for s in med.index]
     mkt = {c: _clean(df[c].median()) for c in keys}
-    payload = {"asof": asof, "fetched": fetched, "rows": rows, "sectors": sectors, "mkt": mkt}
+    bt = None
+    if backtest:
+        bt = {k: backtest.get(k) for k in ("period", "split", "scores", "calibration", "portfolio", "portfolio_calibrated")}
+    payload = {"asof": asof, "fetched": fetched, "rows": rows, "sectors": sectors, "mkt": mkt,
+               "bt": bt, "weights": weights_used or EQUAL_WEIGHTS}
     html = PAGE.replace("__DATA__", json.dumps(payload, default=str).replace("</", "<\\/"))
     with open(path, "w", encoding="utf-8") as fh:
         fh.write(html)
@@ -431,8 +461,16 @@ def main():
             cache = json.load(fh)
         print("Downloading latest prices...")
         prices, asof = latest_prices(table["ticker"])
-        df = compute(table, cache, prices)
-        build_page(df, asof, cache.get("fetched", ""))
+        bt, weights = None, None
+        if os.path.exists("fundamentals_backtest.json"):
+            with open("fundamentals_backtest.json") as fh:
+                bt = json.load(fh)
+            cal = bt.get("calibration", {})
+            if cal.get("use"):
+                weights = cal.get("weights")
+                print(f"Using calibrated weights from the backtest: {weights}")
+        df = compute(table, cache, prices, weights)
+        build_page(df, asof, cache.get("fetched", ""), backtest=bt, weights_used=weights)
         top = df.sort_values("Overall", ascending=False).head(10)
         print("\nTop 10 by overall score:")
         print(top[["name", "sector", "Value", "Quality", "Strength", "Growth", "Overall"]].round(0).to_string())
@@ -526,6 +564,16 @@ tr:last-child td{border-bottom:none}
 .kv span:first-child{color:var(--muted)}
 .kv small{color:var(--faint);font-weight:400}
 .chart{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:14px}
+.btp{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:18px;box-shadow:var(--shadow)}
+.btp h3{margin:0 0 2px;font-size:15px}
+.btp .sub{margin:0 0 10px}
+.btgrid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start}
+.btgrid .tbl{box-shadow:none}
+.vd{font-weight:600}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.btnote{font-size:13px;color:var(--muted);margin-top:10px}
+@media (max-width:900px){.btgrid{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:900px){.pulse{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:520px){.pulse{grid-template-columns:repeat(2,minmax(0,1fr))}.scores{grid-template-columns:repeat(3,minmax(0,1fr))}.grid2{grid-template-columns:1fr}h1{font-size:20px}}
 </style>
@@ -548,7 +596,8 @@ tr:last-child td{border-bottom:none}
   </nav>
 
   <section class="view on" id="v-rank">
-    <p class="intro">Each company is scored 0–100 against the other companies in its own sector on four things: <b>Value</b> (how cheap), <b>Quality</b> (how profitable and steady), <b>Strength</b> (balance sheet) and <b>Growth</b>. Overall is their average. Click any company for its details.</p>
+    <p class="intro">Each company is scored 0–100 against the other companies in its own sector on four things: <b>Value</b> (how cheap), <b>Quality</b> (how profitable and steady), <b>Strength</b> (balance sheet) and <b>Growth</b>. <span id="wnote">Overall is their average.</span> Click any company for its details.</p>
+    <div id="btpanel"></div>
     <div id="t-rank"></div>
   </section>
   <section class="view" id="v-val">
@@ -561,7 +610,7 @@ tr:last-child td{border-bottom:none}
     <div id="t-qual"></div>
   </section>
   <section class="view" id="v-grow">
-    <p class="intro">Growth from each company's last few annual reports: revenue and earnings per share over 1 and 3 years, whether operating margins are widening, and whether the share count is rising (dilution).</p>
+    <p class="intro">Growth from each company's last few annual reports: revenue and earnings (net income) over 1 and 3 years, whether operating margins are widening, and whether the share count is rising (dilution).</p>
     <div id="t-grow"></div>
   </section>
   <section class="view" id="v-flags">
@@ -716,8 +765,8 @@ makeTable($("t-grow"), [
   C.t, C.name, C.sector,
   {k:"rev_g1", h:"Revenue 1y", f:r => F.spct(r.rev_g1), cls:r => tone(r.rev_g1, .1, -.0001)},
   {k:"rev_g3", h:"Revenue 3y/yr", f:r => F.spct(r.rev_g3), cls:r => tone(r.rev_g3, .1, -.0001)},
-  {k:"eps_g1", h:"EPS 1y", f:r => F.spct(r.eps_g1), cls:r => tone(r.eps_g1, .1, -.0001)},
-  {k:"eps_g3", h:"EPS 3y/yr", f:r => F.spct(r.eps_g3), cls:r => tone(r.eps_g3, .1, -.0001)},
+  {k:"eps_g1", h:"Earnings 1y", f:r => F.spct(r.eps_g1), cls:r => tone(r.eps_g1, .1, -.0001)},
+  {k:"eps_g3", h:"Earnings 3y/yr", f:r => F.spct(r.eps_g3), cls:r => tone(r.eps_g3, .1, -.0001)},
   {k:"op_m_chg", h:"Margin vs 3y avg", f:r => n(r.op_m_chg)==null ? "—" : (r.op_m_chg>0?"+":"") + (r.op_m_chg*100).toFixed(1) + " pts", cls:r => tone(r.op_m_chg, .01, -.03)},
   {k:"share_chg3", h:"Shares 3y", asc:1, f:r => F.spct(r.share_chg3), cls:r => n(r.share_chg3)==null ? "" : r.share_chg3 > .1 ? "bad" : r.share_chg3 < -.03 ? "good" : ""},
   {k:"Growth", h:"Growth score", f:r => chip(r.Growth)},
@@ -730,6 +779,45 @@ makeTable($("t-flags"), [
   {k:"fl", h:"Warning signs", l:1, sv:r => r.flags.join(), f:r => r.flags.map(f => `<span class="pill">${esc(f)}</span>`).join("")},
   {k:"Overall", h:"Overall", f:r => chip(r.Overall)},
 ], {sort:"flags", filter: r => r.flags.length > 0});
+
+// ---------- backtest panel ----------
+(() => {
+  const W = D.weights || {}, B = D.bt;
+  const eq = Object.values(W).every(v => Math.abs(v - 0.25) < 1e-6);
+  $("wnote").textContent = eq ? "Overall is their average." :
+    "Overall weights them by what worked in the backtest: " + Object.entries(W).filter(([,v]) => v > 0).map(([k,v]) => `${k} ${Math.round(v*100)}%`).join(", ") + ".";
+  if (!B) { $("btpanel").innerHTML = `<div class="btp"><h3>Backtest</h3><div class="sub">Run <code>fundamentals_backtest.py</code> to see whether these scores picked better stocks historically.</div></div>`; return; }
+  const S = B.scores, C = B.calibration || {}, P = B.portfolio || {};
+  const vcls = v => v.startsWith("Consistently picked better") ? "good" : v.startsWith("Consistently picked worse") ? "bad" : "meh";
+  const sg = v => v == null ? "—" : (v > 0 ? "+" : "") + v.toFixed(1) + "%";
+  const order = ["Overall","Value","Quality","Strength","Growth"].filter(k => S[k]);
+  const table = `<div class="tbl"><table><thead><tr><th class="l">Score</th><th class="l">Verdict</th><th>Top 20% vs avg (3M)</th><th>Years positive</th><th>Fell 20%+ top / bottom</th></tr></thead><tbody>
+    ${order.map(k => { const v = S[k]; return `<tr style="cursor:default"><td class="l"><b>${k}</b></td><td class="l vd ${vcls(v.verdict)}">${esc(v.verdict.replace("Consistently picked ","Picked ").replace(" stocks",""))}</td><td class="num ${v.top_ex["3M"]>0?"good":v.top_ex["3M"]<0?"bad":""}">${sg(v.top_ex["3M"])}</td>
+      <td class="num">${esc(v.years_positive)}</td><td class="num">${v.crash_top}% / ${v.crash_bot}%</td></tr>`; }).join("")}
+  </tbody></table></div>`;
+  // growth of $1: top 25 vs average member
+  let chart = "";
+  if (P.curve_top && P.curve_top.length > 2) {
+    const a = P.curve_top, b = P.curve_all, n2 = a.length, all = a.concat(b);
+    const lo = Math.log(Math.min(...all)), hi = Math.log(Math.max(...all));
+    const Wd = 460, H = 190, L = 40, R = 8, T = 8, Bm = 22;
+    const x = i => L + i/(n2-1)*(Wd-L-R), y = v => T + (1-(Math.log(v)-lo)/((hi-lo)||1))*(H-T-Bm);
+    const path = arr => "M" + arr.map((v,i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" L");
+    let g = "";
+    [1,1.5,2,3,4,6,8,12].filter(v => Math.log(v)>=lo-.01 && Math.log(v)<=hi+.01).forEach(v => g += `<line x1="${L}" x2="${Wd-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="10" fill="var(--faint)">$${v}</text>`);
+    let last = -9; P.dates.forEach((d,i) => { const yr = +d.slice(0,4); if (d.slice(5)==="01" && yr-last >= 3) { last = yr; g += `<text x="${x(i)}" y="${H-6}" text-anchor="middle" font-size="10" fill="var(--faint)">${yr}</text>`; } });
+    g += `<path d="${path(b)}" fill="none" stroke="var(--faint)" stroke-width="1.6" stroke-dasharray="4 3"/><path d="${path(a)}" fill="none" stroke="var(--accent)" stroke-width="2"/>`;
+    chart = `<div><div class="h3" style="margin:0">Top 25 by Overall vs. average member <span class="meh" style="font-weight:400">· growth of $1, rebalanced monthly</span></div>
+      <svg viewBox="0 0 ${Wd} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="Growth of one dollar">${g}</svg>
+      <div class="legend"><span><i style="background:var(--accent)"></i>Top 25: ${P.top["CAGR %"]}%/yr, worst drop ${P.top["Max Drawdown %"]}%</span><span><i style="background:var(--faint)"></i>Average member: ${P.all["CAGR %"]}%/yr, worst drop ${P.all["Max Drawdown %"]}%</span></div></div>`;
+  }
+  const calTxt = C.weights ? (C.use
+      ? `Calibration: weights set from data before ${esc(B.split)}, then checked on ${esc(B.split)} onward. They beat equal weights on that unseen period (rank correlation ${C.ic_out.calibrated} vs ${C.ic_out.equal}), so Overall uses them.`
+      : `Calibration: weights set from data before ${esc(B.split)} did not beat equal weights on ${esc(B.split)} onward (rank correlation ${C.ic_out.calibrated} vs ${C.ic_out.equal}), so Overall keeps equal weights.`) : "";
+  $("btpanel").innerHTML = `<div class="btp"><h3>Did these scores pick better stocks?</h3>
+    <div class="sub">Backtest ${esc(B.period)} · scored each month with only filings public at the time · S&P 500 members at the time</div>
+    <div class="btgrid">${table}${chart}</div><div class="btnote">${calTxt} Top 20% = the best-scoring fifth of the index each month; "vs avg" compares it with the average member over the next 3 months.</div></div>`;
+})();
 
 // ---------- detail drawer ----------
 function revChart(r){
@@ -782,7 +870,7 @@ function openDetail(t){
       ${fin ? "" : kv("Net debt / EBITDA", n(r.netdebt_ebitda)!=null && r.netdebt_ebitda < 0 ? "Net cash" : F.x(r.netdebt_ebitda))}
       ${kv("Debt / equity", F.x(r.debt_eq,2))}
       ${kv("Revenue growth 1y", F.spct(r.rev_g1), F.spct(s.rev_g1))}
-      ${kv("EPS growth 3y/yr", F.spct(r.eps_g3))}
+      ${kv("Earnings growth 3y/yr", F.spct(r.eps_g3))}
       ${kv("Shares 3y", F.spct(r.share_chg3))}
     </div>
     ${histTable(r)}
