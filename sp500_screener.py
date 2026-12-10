@@ -600,10 +600,11 @@ DASHBOARD_TEMPLATE = r"""<!doctype html>
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
 .wrap{max-width:1240px;margin:0 auto;padding:28px 16px 56px}
-.switch{display:inline-flex;background:var(--soft);border:1px solid var(--line);border-radius:99px;padding:3px;margin-bottom:16px}
+.switch{display:inline-flex;flex-wrap:wrap;max-width:100%;background:var(--soft);border:1px solid var(--line);border-radius:99px;padding:3px;margin-bottom:16px}
 .switch a{padding:6px 14px;border-radius:99px;font-weight:600;font-size:13px;color:var(--muted);text-decoration:none}
 .switch a.on{background:var(--accent);color:var(--accent-ink)}
 .switch a:not(.on):hover{color:var(--ink)}
+@media (max-width:420px){.switch a{padding:6px 9px;font-size:12.5px}}
 .num{font-variant-numeric:tabular-nums}
 a{color:inherit}
 header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
@@ -778,7 +779,7 @@ a.tkl:hover{text-decoration:underline}
 </head>
 <body>
 <div class="wrap">
-  <nav class="switch"><a class="on" href="#">Technical</a><a href="fundamentals.html">Fundamental</a><a href="watchlist.html">Watchlist</a></nav>
+  <nav class="switch"><a class="on" href="#">Technical</a><a href="fundamentals.html">Fundamental</a><a href="watchlist.html">Watchlist</a><a href="weekly.html">Weekly</a></nav>
   <header>
     <div><h1>S&amp;P 500 Technical Screen</h1><div class="sub" id="asof"></div></div>
     <button class="iconbtn" id="theme" title="Toggle light/dark">◐ Theme</button>
