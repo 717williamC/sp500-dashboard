@@ -279,6 +279,17 @@ def _share_change(dil):
 
 
 EQUAL_WEIGHTS = {"Value": 0.25, "Quality": 0.25, "Strength": 0.25, "Growth": 0.25}
+MIN_OOS_IC = 0.02        # a calibrated weighting must show at least this rank correlation on unseen data...
+MIN_OOS_GAIN = 0.01      # ...and beat equal weights by at least this much, or it's treated as noise
+
+
+def calibration_ok(cal):
+    """Use calibrated weights only if they show a real edge out of sample, not a rounding-error improvement."""
+    try:
+        o = cal["ic_out"]
+        return o["calibrated"] >= MIN_OOS_IC and o["calibrated"] - o["equal"] >= MIN_OOS_GAIN
+    except (KeyError, TypeError):
+        return False
 
 
 def compute(table, cache, prices, weights=None):
@@ -466,9 +477,12 @@ def main():
             with open("fundamentals_backtest.json") as fh:
                 bt = json.load(fh)
             cal = bt.get("calibration", {})
-            if cal.get("use"):
+            cal["use"] = calibration_ok(cal)          # re-check with the strict rule, whatever the file says
+            if cal["use"]:
                 weights = cal.get("weights")
                 print(f"Using calibrated weights from the backtest: {weights}")
+            else:
+                print("Calibrated weights showed no real out-of-sample edge; keeping equal weights.")
         df = compute(table, cache, prices, weights)
         build_page(df, asof, cache.get("fetched", ""), backtest=bt, weights_used=weights)
         top = df.sort_values("Overall", ascending=False).head(10)
@@ -813,7 +827,7 @@ makeTable($("t-flags"), [
   }
   const calTxt = C.weights ? (C.use
       ? `Calibration: weights set from data before ${esc(B.split)}, then checked on ${esc(B.split)} onward. They beat equal weights on that unseen period (rank correlation ${C.ic_out.calibrated} vs ${C.ic_out.equal}), so Overall uses them.`
-      : `Calibration: weights set from data before ${esc(B.split)} did not beat equal weights on ${esc(B.split)} onward (rank correlation ${C.ic_out.calibrated} vs ${C.ic_out.equal}), so Overall keeps equal weights.`) : "";
+      : `Calibration: weights set from data before ${esc(B.split)} were checked on ${esc(B.split)} onward and showed no real edge there (rank correlation ${C.ic_out.calibrated} for calibrated vs ${C.ic_out.equal} for equal weights; a real edge needs about 0.02 or more), so Overall keeps equal weights instead of fitting noise.`) : "";
   $("btpanel").innerHTML = `<div class="btp"><h3>Did these scores pick better stocks?</h3>
     <div class="sub">Backtest ${esc(B.period)} · scored each month with only filings public at the time · S&P 500 members at the time</div>
     <div class="btgrid">${table}${chart}</div><div class="btnote">${calTxt} Top 20% = the best-scoring fifth of the index each month; "vs avg" compares it with the average member over the next 3 months.</div></div>`;
