@@ -35,13 +35,16 @@ def ok(v):
     return v is not None and v == v
 
 
-def qualifies(t, f):
-    """Exactly the rule the backtest tests."""
+def qualifies(t, f, rm_cut=None):
+    """Exactly the rule the backtest tests. rm_cut: residual momentum percentile a stock must be above,
+    used only if the fundamentals backtest adopted that filter (stocks without a value are not excluded)."""
     q = f.get("Quality")
     stage2 = t.get("stage") == "Stage 2"
     uptrend = bool(t.get("a200")) and bool(t.get("m50"))
     flags = f.get("flags", [])
     watch = ok(q) and q >= WATCH_MIN_QUALITY and (stage2 or uptrend) and len(flags) <= MAX_FLAGS and "Losing money" not in flags
+    if watch and rm_cut is not None and ok(t.get("rm_pct")) and t["rm_pct"] <= rm_cut:
+        watch = False
     risk = ok(q) and q < RISK_MAX_QUALITY and t.get("stage") == "Stage 4"
     return watch, risk, stage2, uptrend
 
@@ -73,6 +76,9 @@ def reasons_for(t, f, stage2, uptrend):
         r.append(f"Fresh 8/21 bull cross ({round(t['bull_days'])}d ago)")
     if t.get("new_high"):
         r.append("New 52-week high")
+    rp = t.get("rm_pct")
+    if ok(rp) and rp >= 80:
+        r.append(f"Strong residual momentum: top {max(1, round(100 - rp))}% after removing the market")
     # cautions
     if ok(rsi) and rsi >= 70:
         c.append(f"RSI {round(rsi)}: extended")
@@ -84,6 +90,8 @@ def reasons_for(t, f, stage2, uptrend):
         c.append(f"Slow growth vs. its sector (Growth {round(g)})")
     if ok(t.get("off")) and t["off"] <= -20:
         c.append(f"{t['off']:.0f}% below its 52-week high")
+    if ok(rp) and rp <= 20:
+        c.append("Weak residual momentum: bottom 20% after removing the market")
     return r, c
 
 
@@ -108,18 +116,24 @@ def build(tech_path="technical_latest.json", fund_path="fundamentals_latest.json
     if os.path.exists(bt_path):
         with open(bt_path) as fh:
             bt = json.load(fh).get("watchlist")
+    decision = (bt or {}).get("decision") or {}
+    rm_cut = decision.get("cut") if decision.get("adopt") else None
+    rmtest = None
+    if bt and "watch_same_months" in bt:
+        rmtest = {"base": bt["watch_same_months"], "adopt": decision.get("adopt"), "label": decision.get("label"),
+                  "variants": [bt[k] for k in ("rm_not_bottom20", "rm_top_half") if k in bt]}
 
     watch, risk = [], []
     for tk, t in T["stocks"].items():
         f = Fd["companies"].get(tk)
         if not f:
             continue
-        w, rk, stage2, uptrend = qualifies(t, f)
+        w, rk, stage2, uptrend = qualifies(t, f, rm_cut)
         base = {"t": tk, "name": f.get("name") or t.get("name"), "sector": f.get("sector") or t.get("sector"),
                 "close": t.get("close"), "chg": t.get("chg"), "rsi": t.get("rsi"), "off": t.get("off"),
                 "stage": t.get("stage"), "pe": f.get("pe"), "mcap": f.get("mcap"),
                 "Q": f.get("Quality"), "V": f.get("Value"), "S": f.get("Strength"), "G": f.get("Growth"), "O": f.get("Overall"),
-                "px": t.get("px", []), "ma": t.get("ma", [])}
+                "px": t.get("px", []), "ma": t.get("ma", []), "rmp": t.get("rm_pct")}
         if w:
             reasons, cautions = reasons_for(t, f, stage2, uptrend)
             trend = 100 if (stage2 and uptrend) else 75
@@ -131,8 +145,8 @@ def build(tech_path="technical_latest.json", fund_path="fundamentals_latest.json
     watch.sort(key=lambda d: -d["score"])
     risk.sort(key=lambda d: (d["score"] if d["score"] is not None else 99))
     payload = {"asof": T.get("asof"), "fund_asof": Fd.get("asof"), "watch": watch[:MAX_LIST], "watch_total": len(watch),
-               "risk": risk[:MAX_LIST], "risk_total": len(risk), "bt": bt,
-               "rules": {"q": WATCH_MIN_QUALITY, "rq": RISK_MAX_QUALITY, "flags": MAX_FLAGS}}
+               "risk": risk[:MAX_LIST], "risk_total": len(risk), "bt": bt, "market": T.get("market"), "rmtest": rmtest,
+               "rules": {"q": WATCH_MIN_QUALITY, "rq": RISK_MAX_QUALITY, "flags": MAX_FLAGS, "rm": rm_cut, "rmlabel": decision.get("label")}}
     html = PAGE.replace("__DATA__", json.dumps(payload, default=str).replace("</", "<\\/"))
     with open(out, "w", encoding="utf-8") as fh:
         fh.write(html)
@@ -221,8 +235,20 @@ ul.why.bad li::before{content:"✕";color:var(--dn)}
 .empty{padding:28px;text-align:center;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:12px}
 .note{margin-top:16px;padding:12px 14px;border-radius:12px;background:var(--warn-bg);font-size:13px}
 .view{display:none}.view.on{display:block}
+.mkt{display:flex;gap:12px;align-items:flex-start;margin:18px 0 0;padding:12px 16px;border-radius:12px;border:1px solid var(--line);background:var(--panel);box-shadow:var(--shadow);font-size:13.5px;line-height:1.55}
+.mkt .dot{flex:none;width:10px;height:10px;border-radius:50%;margin-top:5px;background:var(--faint)}
+.mkt.g .dot{background:var(--up)} .mkt.r{background:var(--dn-bg);border-color:color-mix(in srgb,var(--dn) 30%,var(--line))} .mkt.r .dot{background:var(--dn)}
+.mkt.y{background:var(--warn-bg)} .mkt.y .dot{background:var(--warn)}
+.mkt b{font-weight:650}
+.rmt{margin-top:8px;border-top:1px solid var(--line);padding-top:8px;font-size:12.5px;color:var(--muted)}
+.rmt .tw{overflow-x:auto;max-width:100%}
+.rmt table{width:100%;border-collapse:collapse;margin-top:4px}
+.rmt td,.rmt th{padding:3px 4px;text-align:right;white-space:nowrap}
+.rmt th{font-weight:600;color:var(--faint);font-size:11px;white-space:normal}
+.rmt td:first-child,.rmt th:first-child{text-align:left;white-space:normal}
+.rmt .pass{color:var(--up);font-weight:650} .rmt .fail{color:var(--faint)}
 @media (max-width:760px){.rules{grid-template-columns:1fr}}
-@media (max-width:520px){h1{font-size:20px}.facts{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:520px){.rmt td:last-child,.rmt th:last-child{display:none}h1{font-size:20px}.facts{grid-template-columns:repeat(2,1fr)}}
 </style>
 </head>
 <body>
@@ -233,8 +259,9 @@ ul.why.bad li::before{content:"✕";color:var(--dn)}
     <button class="iconbtn" id="theme" title="Toggle light/dark">◐ Theme</button>
   </header>
 
+  <div class="mkt" id="mkt" hidden></div>
   <section class="rules">
-    <div class="rule"><h3>On the watchlist: strong business + healthy trend</h3><ul id="r-watch"></ul><div class="bt" id="bt-watch"></div></div>
+    <div class="rule"><h3>On the watchlist: strong business + healthy trend</h3><ul id="r-watch"></ul><div class="bt" id="bt-watch"></div><div class="rmt" id="rmt" hidden></div></div>
     <div class="rule"><h3>On the risk list: weak business + broken trend</h3><ul id="r-risk"></ul><div class="bt" id="bt-risk"></div></div>
   </section>
 
@@ -273,7 +300,25 @@ const scLink = t => `https://stockcharts.com/sc3/ui/?s=${encodeURIComponent(t.re
 
 $("asof").textContent = `Prices as of ${D.asof} · fundamentals as of ${D.fund_asof} · combines the Technical and Fundamental pages with fixed rules`;
 const R = D.rules;
-$("r-watch").innerHTML = [`Quality score ${R.q}+ within its sector`, "Stage 2 (above a rising 30-week) or uptrend (above the 200-day, 50-day above it)", `No more than ${R.flags} red flag, and not losing money`].map(x => `<li>${esc(x)}</li>`).join("");
+$("r-watch").innerHTML = [`Quality score ${R.q}+ within its sector`, "Stage 2 (above a rising 30-week) or uptrend (above the 200-day, 50-day above it)", `No more than ${R.flags} red flag, and not losing money`].concat(R.rm != null ? [`${R.rmlabel} (added because it passed the backtest test below)`] : []).map(x => `<li>${esc(x)}</li>`).join("");
+const M = D.market;
+if (M) {
+  const both = M.ten && M.a200, none = !M.ten && !M.a200;
+  const [cls, head, body] = both ? ["g", "Market trend: healthy.", "The S&P 500 (SPY) is above its 10-month and 200-day averages. The trend filter from the ETF backtest would be fully invested."]
+    : none ? ["r", "Market trend: broken.", "SPY is below both its 10-month and 200-day averages. The trend filter from the ETF backtest would be in cash. Historically that's when the deepest drops happened, so treat new ideas with extra caution."]
+    : ["y", "Market trend: mixed.", `SPY is ${M.ten ? "above" : "below"} its 10-month average and ${M.a200 ? "above" : "below"} its 200-day. Not a clear signal either way.`];
+  $("mkt").className = "mkt " + cls; $("mkt").hidden = false;
+  $("mkt").innerHTML = `<span class="dot"></span><div><b>${head}</b> ${body}${M.r12 != null ? ` SPY over the past 12 months: <b>${sgn(M.r12)}%</b>.` : ""} This doesn't change which stocks are listed.</div>`;
+}
+const T2 = D.rmtest;
+if (T2) {
+  const row = (x, lab, flag) => `<tr><td>${esc(lab)}${flag||""}</td><td>${sgn(x.excess_3m,2)}%</td><td>${sgn(x.excess_3m_2019,2)}%</td><td>${esc(x.years_positive)}</td><td>${fmt(x.crash,1)}%</td><td>${fmt(x.per_month,0)}</td></tr>`;
+  $("rmt").hidden = false;
+  $("rmt").innerHTML = `<b>Tested: adding residual momentum.</b> Same months for all three rows. A filter is only used if it's at least as good on every measure, including after 2019.
+    <div class="tw"><table class="num"><tr><th></th><th>vs avg 3M</th><th>2019+</th><th>Yrs +</th><th>Fell 20%+</th><th>Stocks/mo</th></tr>
+    ${row(T2.base, "Current rule")}${T2.variants.map(v => row(v, "+ " + v.label.replace("Residual momentum", "resid. mom."), ` <span class="${v.passes?"pass":"fail"}">${v.passes?"✓ passes":"✕ doesn't pass"}</span>`)).join("")}</table>
+    <div style="margin-top:4px">${T2.adopt ? `Using: <b>${esc(T2.label)}</b>.` : "Neither filter passed, so the rule stays as it was."}</div>`;
+}
 $("r-risk").innerHTML = [`Quality score below ${R.rq} within its sector`, "Stage 4: below a falling 30-week average"].map(x => `<li>${esc(x)}</li>`).join("");
 const btLine = (b, bear) => {
   if (!b) return `<span class="meh">Not backtested yet: results appear after the next Fundamentals backtest run.</span>`;
@@ -311,7 +356,7 @@ function card(r, i, isRisk){
       <div class="score num"><b>${r.score ?? "—"}</b><span>Combined</span></div></div>
     <div class="nm" title="${esc(r.name)}">${esc(r.name)} · ${esc(r.sector)}</div>
     ${spark(r.px, r.ma)}
-    <div class="chips">${chip("Quality", r.Q)}${chip("Value", r.V)}${chip("Strength", r.S)}${chip("Growth", r.G)}${stagePill(r.stage)}</div>
+    <div class="chips">${chip("Quality", r.Q)}${chip("Value", r.V)}${chip("Strength", r.S)}${chip("Growth", r.G)}${stagePill(r.stage)}${n(r.rmp)==null ? "" : `<span class="chip ${r.rmp>=80?"g":r.rmp<=20?"r":""}">Resid. mom. ${Math.round(r.rmp)}th pct</span>`}</div>
     <ul class="why ${isRisk?"bad":""}">${r.reasons.map(x => `<li>${esc(x)}</li>`).join("")}</ul>
     ${!isRisk && r.cautions && r.cautions.length ? `<ul class="why caution">${r.cautions.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
     <div class="facts num"><div><span>Price</span><b>${n(r.close)==null?"—":"$"+fmt(r.close,2)}</b></div><div><span>P/E</span><b>${n(r.pe)==null?"—":fmt(r.pe)+"x"}</b></div>
