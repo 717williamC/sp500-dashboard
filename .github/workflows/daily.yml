@@ -20,7 +20,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -33,6 +33,23 @@ jobs:
       - name: Build the fundamentals page
         continue-on-error: true
         run: python fundamentals.py --build
+      - name: Restore the insider-trading cache
+        uses: actions/cache/restore@v4
+        with:
+          path: insider_cache.json
+          key: insiders-${{ github.run_id }}
+          restore-keys: insiders-
+      - name: Check recent insider buying (SEC Form 4)
+        continue-on-error: true
+        env:
+          SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
+        run: python insiders.py
+      - name: Save the insider-trading cache
+        if: always() && hashFiles('insider_cache.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: insider_cache.json
+          key: insiders-${{ github.run_id }}
       - name: Build the watchlist page
         continue-on-error: true
         run: python watchlist.py
