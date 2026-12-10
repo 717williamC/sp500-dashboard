@@ -345,8 +345,10 @@ def portfolio(long, adj, col, top=25):
     return out
 
 
-def add_technical(long, close):
-    """Technical state at each month-end from prices up to that day (same definitions as the screener)."""
+def add_technical(long, close, adj=None, factors=None):
+    """Technical state at each month-end from prices up to that day (same definitions as the screener).
+    With factors, also residual momentum (3-factor, same as the screener) and its percentile among
+    that month's scored stocks."""
     c = close.ffill(limit=5)
     _, ma30, _, up30, dn30 = TB.weekly_trend(c)
     sma50, sma200 = c.rolling(50).mean(), c.rolling(200).mean()
@@ -359,30 +361,76 @@ def add_technical(long, close):
     for name, df in states.items():
         st = df.stack()
         long[name] = st.reindex(key).fillna(False).astype(bool).values
+    long["rm"] = np.nan
+    if factors is not None and adj is not None:
+        rm = TB.residual_momentum_daily(adj, factors, "ff3")
+        long["rm"] = rm.stack().reindex(key).values
+    long["rm_pct"] = long.groupby("month")["rm"].rank(pct=True) * 100
     return long
 
 
+# Residual momentum filters tested on top of the Watchlist rule. Fixed in advance; the milder one
+# is preferred if both pass, so the choice isn't made by picking whichever looked best.
+RM_VARIANTS = [("rm_not_bottom20", "Residual momentum not in the bottom 20%", 20.0),
+               ("rm_top_half", "Residual momentum in the top half", 50.0)]
+
+
+def _rule_stats(long, m, ex, ex6):
+    g = long[m & long["fwd_3M"].notna()]
+    if not len(g):
+        return None
+    e = ex[g.index]
+    yrs = e.groupby(pd.to_datetime(g["month"]).dt.year)
+    yearly = yrs.mean()[yrs.size() >= 30]
+    late = pd.to_datetime(g["month"]) >= pd.Timestamp(SPLIT_DATE)
+    return {
+        "per_month": round(float(m.groupby(long["month"]).sum().mean()), 1),
+        "excess_3m": round(float(e.mean() * 100), 2),
+        "excess_6m": round(float(ex6[g.index].mean() * 100), 2),
+        "excess_3m_2019": round(float(e[late.values].mean() * 100), 2) if late.any() else None,
+        "years_positive": f"{int((yearly > 0).sum())} / {len(yearly)}",
+        "years_share": round(float((yearly > 0).mean()), 3) if len(yearly) else None,
+        "crash": round(float((g["mdd_6M"] <= -0.20).mean() * 100), 1),
+    }
+
+
+def _better(v, b):
+    """A filter is adopted only if it is at least as good on every check, over the same months."""
+    if not v or not b:
+        return False
+    return (v["excess_3m"] >= b["excess_3m"] and v["excess_6m"] >= b["excess_6m"] and v["crash"] <= b["crash"]
+            and (v["years_share"] or 0) >= (b["years_share"] or 0)
+            and (v["excess_3m_2019"] if v["excess_3m_2019"] is not None else -1e9) >= (b["excess_3m_2019"] if b["excess_3m_2019"] is not None else 1e9))
+
+
 def watchlist_rules(long):
-    """The Watchlist page's exact rules, evaluated every month."""
+    """The Watchlist page's exact rules, evaluated every month, plus the residual momentum filters."""
     import watchlist as W
     q = long["Quality"]
     watch = (q >= W.WATCH_MIN_QUALITY) & (long["stage2"] | long["uptrend"]) & (long["nflags"] <= W.MAX_FLAGS) & ~long["losing"]
     risk = (q < W.RISK_MAX_QUALITY) & long["stage4"]
     ex = long["fwd_3M"] - long.groupby("month")["fwd_3M"].transform("mean")
-    base_crash = float((long["mdd_6M"] <= -0.20).mean() * 100)
+    ex6 = long["fwd_6M"] - long.groupby("month")["fwd_6M"].transform("mean")
+    base_crash = round(float((long["mdd_6M"] <= -0.20).mean() * 100), 1)
     out = {}
     for name, m in (("watch", watch), ("risk", risk)):
-        g = long[m & long["fwd_3M"].notna()]
-        e = ex[g.index]
-        yrs = e.groupby(pd.to_datetime(g["month"]).dt.year)
-        yearly = yrs.mean()[yrs.size() >= 30]
-        out[name] = {
-            "per_month": round(float(m.groupby(long["month"]).sum().mean()), 1),
-            "excess_3m": round(float(e.mean() * 100), 2),
-            "excess_6m": round(float((long.loc[g.index, "fwd_6M"] - long.groupby("month")["fwd_6M"].transform("mean")[g.index]).mean() * 100), 2),
-            "years_positive": f"{int((yearly > 0).sum())} / {len(yearly)}",
-            "crash": round(float((g["mdd_6M"] <= -0.20).mean() * 100), 1), "crash_base": round(base_crash, 1),
-        }
+        st = _rule_stats(long, m, ex, ex6)
+        if st:
+            out[name] = {**st, "crash_base": base_crash}
+    has = long["rm"].notna()
+    if has.any():
+        base = _rule_stats(long, watch & has, ex, ex6)      # same months as the filters, for a fair comparison
+        out["watch_same_months"] = {**base, "crash_base": base_crash, "label": "Watchlist rule (months with residual momentum)"}
+        adopt = None
+        for key, label, cut in RM_VARIANTS:
+            st = _rule_stats(long, watch & has & (long["rm_pct"] > cut), ex, ex6)
+            if st:
+                ok = _better(st, base)
+                out[key] = {**st, "crash_base": base_crash, "label": label, "cut": cut, "passes": ok}
+                if ok and adopt is None:
+                    adopt = key
+        out["decision"] = {"adopt": adopt, "cut": out[adopt]["cut"] if adopt else None,
+                           "label": out[adopt]["label"] if adopt else None}
     return out
 
 
@@ -417,7 +465,7 @@ def write_outputs(res, metrics, cal, port, port_cal, period, wl=None, xlsx="fund
         calib.to_excel(xw, sheet_name="Calibration")
         port_df.to_excel(xw, sheet_name="Top 25 portfolio")
         if wl:
-            pd.DataFrame(wl).T.rename(index={"watch": "Watchlist rule", "risk": "Risk list rule"}).to_excel(xw, sheet_name="Watchlist rule")
+            pd.DataFrame({k: v for k, v in wl.items() if k != "decision"}).T.rename(index={"watch": "Watchlist rule", "risk": "Risk list rule"}).to_excel(xw, sheet_name="Watchlist rule")
         notes.to_excel(xw, sheet_name="Notes", index=False)
         for ws in xw.book.worksheets:
             ws.column_dimensions["A"].width = 44
@@ -426,7 +474,7 @@ def write_outputs(res, metrics, cal, port, port_cal, period, wl=None, xlsx="fund
     out = {"period": period, "split": SPLIT_DATE, "scores": res, "calibration": cal,
            "portfolio": port, "portfolio_calibrated": {k: port_cal[k] for k in ("top", "beat_months")},
            "metrics": {m: {"ic": round(float(r["Avg IC"]), 4), "t": round(float(r["IC t-stat"]), 2)} for m, r in metrics.iterrows()},
-           "watchlist": ({k: {**v, "period": period} for k, v in wl.items()} if wl else None)}
+           "watchlist": ({k: ({**v, "period": period} if k != "decision" else v) for k, v in wl.items()} if wl else None)}
     with open(js, "w") as fh:
         json.dump(out, fh)
     return summary
@@ -436,14 +484,14 @@ def month_list(close):
     return [d.strftime("%Y-%m-%d") for d in pd.date_range(FIRST_MONTH, close.index[-1], freq="ME")]
 
 
-def run(uni, membership, snaps, adj, close, splits, spy):
+def run(uni, membership, snaps, adj, close, splits, spy, factors=None):
     """snaps: {ticker: {month-end: point-in-time fundamentals}} (see company_snapshots)."""
     months = month_list(close)
     members = TB.membership_mask(membership, close.index, close.columns)
     factor = pd.DataFrame({t: split_factor_after(splits[t]) for t in close.columns})
     long = score_months(uni[uni["ticker"].isin(close.columns)], snaps, members, close, factor, months)
     long = add_forward(long, adj, spy)
-    long = add_technical(long, close)
+    long = add_technical(long, close, adj, factors)
     wl = watchlist_rules(long)
     cal = calibrate(long)
     res, metrics, _ = evaluate(long)
@@ -451,7 +499,12 @@ def run(uni, membership, snaps, adj, close, splits, spy):
     port_cal = portfolio(long, adj, "Calibrated")
     period = f"{long['month'].min()} to {long['month'].max()}"
     summary = write_outputs(res, metrics, cal, port, port_cal, period, wl)
-    print(f"\nWatchlist rule: {wl['watch']}\nRisk list rule: {wl['risk']}")
+    print(f"\nWatchlist rule: {wl.get('watch')}\nRisk list rule: {wl.get('risk')}")
+    for k, _, _ in RM_VARIANTS:
+        if k in wl:
+            print(f"  + {wl[k]['label']}: {wl[k]} -> {'passes' if wl[k]['passes'] else 'does not pass'}")
+    if "decision" in wl:
+        print(f"Watchlist residual momentum filter: {wl['decision']['label'] or 'none adopted (keeping the current rule)'}")
     return long, summary, cal, port
 
 
@@ -485,7 +538,13 @@ def main():
             print(f"  {i} / {len(tick_by_cik)}")
         time.sleep(0.12)
     print(f"Got filing history for {len(snaps)} tickers. Scoring every month...")
-    long, summary, cal, port = run(uni, membership, snaps, adj, close, splits, spy)
+    factors = None
+    try:
+        print("Downloading factor ETFs for residual momentum...")
+        factors = TB.factor_returns("2005-01-01")
+    except Exception as e:  # noqa: BLE001
+        print(f"  Residual momentum skipped ({e})")
+    long, summary, cal, port = run(uni, membership, snaps, adj, close, splits, spy, factors)
     pd.set_option("display.width", 200)
     print("\nScores (top 20% vs average member, 3 months):\n")
     print(summary[["Verdict", "Avg IC (3M)", "IC t-stat", "Top 20% vs avg 3M %", "Top 20% years positive (3M)",
