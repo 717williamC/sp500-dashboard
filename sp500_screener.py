@@ -220,6 +220,8 @@ def compute_signals(close, high, low, vol, cross_days=5, ma_cross_days=10, high_
         "Buy Candidates": candidates,
         "Momentum Pullback": mps_guard,
         "Momentum Pullback (raw)": mps_raw,
+        "12-1 Momentum (top 20%)": out["Mom Pctile"] >= 80,
+        "12-1 Momentum (bottom 20%)": out["Mom Pctile"] <= 20,
         "8-21 Bull Cross": out["Days Since 8/21 Bull Cross"] < cross_days,
         "8-21 Bear Cross": out["Days Since 8/21 Bear Cross"] < cross_days,
         "8-21 Bull Cross + Above 200": (out["Days Since 8/21 Bull Cross"] < cross_days) & (out["Above 200 SMA"] == True),
@@ -373,6 +375,8 @@ SCREEN_INFO = {
     "Buy Candidates": ("The {top} highest Buy Scores today: strong 12-month momentum plus a short-term pullback, uptrends only.", False, "Buy Score: Top 25"),
     "Momentum Pullback": ("Top {top} by 12-month return - 3-month return - 3 x 1-month return, among stocks still in an uptrend: strong over the year, dipped last month.", False, "Momentum Pullback: Top 25 in Uptrend"),
     "Momentum Pullback (raw)": ("Top {top} by the same formula with no trend filter. Can include stocks that broke down last month.", False, "Momentum Pullback: Top 25"),
+    "12-1 Momentum (top 20%)": ("Classic Jegadeesh-Titman momentum: return from 12 months ago to 1 month ago, top fifth of the S&P 500. Skips the last month to avoid short-term reversal.", False, "State: Top 20% Momentum"),
+    "12-1 Momentum (bottom 20%)": ("The weakest fifth of the S&P 500 by 12-1 momentum. In the backtest, these crashed more often than average.", True, "State: Bottom 20% Momentum"),
     "8-21 Bull Cross": ("8-day EMA crossed above the 21-day EMA in the last {cd} trading days.", False, "8-21 Bull Cross"),
     "8-21 Bull Cross + Above 200": ("Fresh 8/21 bullish cross while the stock is above its 200-day.", False, "8-21 Bull Cross + Above 200"),
     "8-21 Bear Cross": ("8-day EMA crossed below the 21-day EMA in the last {cd} trading days.", True, "8-21 Bear Cross"),
@@ -798,7 +802,7 @@ const SCREENS = [{name:"All Stocks", desc:"Every stock in the universe.", bear:f
 let cur = 1, sortKey = "off", sortDir = -1;
 const COLS = [
   {k:"t", h:"Ticker", l:1}, {k:"px", h:"6 months", l:1}, {k:"n", h:"Name", l:1}, {k:"s", h:"Sector", l:1},
-  {k:"c", h:"Close"}, {k:"chg", h:"Day %"}, {k:"off", h:"Off 52W High"}, {k:"rsi", h:"RSI"}, {k:"sc", h:"Buy Score"}, {k:"mps", h:"Mom. Pullback"},
+  {k:"c", h:"Close"}, {k:"chg", h:"Day %"}, {k:"off", h:"Off 52W High"}, {k:"rsi", h:"RSI"}, {k:"sc", h:"Buy Score"}, {k:"mps", h:"Mom. Pullback"}, {k:"mom", h:"12–1 Mom."},
   {k:"ed", h:"8 / 21"}, {k:"md", h:"50 / 200"}, {k:"stg", h:"30-week"}, {k:"a200", h:"vs 200-day"},
 ];
 const crossPill = (st, d) => st==null ? `<span class="pill n">n/a</span>` : `<span class="pill ${st?"u":"d"}">${st?"Bull":"Bear"}${d!=null?` ${fmt(d,0)}d`:""}</span>`;
@@ -812,6 +816,7 @@ function cell(r, k){
     case "chg": return `<td class="num ${r.chg>0?"good":r.chg<0?"bad":""}">${sgn(r.chg,2)}</td>`;
     case "off": return `<td class="num">${r.off==null?"—":fmt(r.off,1)+"%"}</td>`;
     case "rsi": return `<td class="num">${fmt(r.rsi,0)}</td>`;
+    case "mom": return `<td class="num ${r.mom>0?"good":r.mom<0?"bad":""}">${r.mom==null?`<span class="meh">—</span>`:(r.mom>0?"+":"")+fmt(r.mom,0)+"%"}</td>`;
     case "mps": return `<td class="num">${r.mps==null?`<span class="meh">—</span>`:(r.mps>0?"+":"")+fmt(r.mps,1)}</td>`;
     case "sc": return `<td class="num">${r.sc==null?`<span class="meh">—</span>`:fmt(r.sc,0)}</td>`;
     case "ed": return `<td>${crossPill(r.e, r.ed)}</td>`;
