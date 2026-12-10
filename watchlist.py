@@ -184,10 +184,11 @@ PAGE = r"""<!doctype html>
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
 .wrap{max-width:1240px;margin:0 auto;padding:22px 16px 56px}
 .num{font-variant-numeric:tabular-nums}
-.switch{display:inline-flex;background:var(--soft);border:1px solid var(--line);border-radius:99px;padding:3px;margin-bottom:16px}
+.switch{display:inline-flex;flex-wrap:wrap;max-width:100%;background:var(--soft);border:1px solid var(--line);border-radius:99px;padding:3px;margin-bottom:16px}
 .switch a{padding:6px 14px;border-radius:99px;font-weight:600;font-size:13px;color:var(--muted);text-decoration:none}
 .switch a.on{background:var(--accent);color:var(--accent-ink)}
 .switch a:not(.on):hover{color:var(--ink)}
+@media (max-width:420px){.switch a{padding:6px 9px;font-size:12.5px}}
 header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
 h1{font-size:24px;line-height:1.2;margin:0;letter-spacing:-.02em}
 .sub{color:var(--muted);font-size:13px;margin-top:4px}
@@ -253,7 +254,7 @@ ul.why.bad li::before{content:"✕";color:var(--dn)}
 </head>
 <body>
 <div class="wrap">
-  <nav class="switch"><a href="index.html">Technical</a><a href="fundamentals.html">Fundamental</a><a class="on" href="#">Watchlist</a></nav>
+  <nav class="switch"><a href="index.html">Technical</a><a href="fundamentals.html">Fundamental</a><a class="on" href="#">Watchlist</a><a href="weekly.html">Weekly</a></nav>
   <header>
     <div><h1>Watchlist</h1><div class="sub" id="asof"></div></div>
     <button class="iconbtn" id="theme" title="Toggle light/dark">◐ Theme</button>
