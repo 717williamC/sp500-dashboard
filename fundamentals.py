@@ -447,6 +447,15 @@ def build_page(df, asof, fetched, path=OUT_HTML, backtest=None, weights_used=Non
         fh.write(html)
 
 
+def export_fundamentals(df, asof, path="fundamentals_latest.json"):
+    """Per-company scores and key metrics for the Watchlist page (watchlist.py)."""
+    keep = ["name", "sector", "mcap", "fin", "pe", "fcf_yield", "roic", "roe", "op_m", "rev_g1", "netdebt_ebitda",
+            "int_cov", "Value", "Quality", "Strength", "Growth", "Overall", "sector_rank"]
+    out = {t: {**{k: _clean(r[k]) for k in keep}, "flags": list(r["flags"])} for t, r in df.iterrows()}
+    with open(path, "w") as fh:
+        json.dump({"asof": asof, "companies": out}, fh, default=str)
+
+
 def main():
     p = argparse.ArgumentParser(description="S&P 500 fundamentals")
     p.add_argument("--fetch", action="store_true", help="only refresh the SEC cache")
@@ -485,6 +494,7 @@ def main():
                 print("Calibrated weights showed no real out-of-sample edge; keeping equal weights.")
         df = compute(table, cache, prices, weights)
         build_page(df, asof, cache.get("fetched", ""), backtest=bt, weights_used=weights)
+        export_fundamentals(df, asof)
         top = df.sort_values("Overall", ascending=False).head(10)
         print("\nTop 10 by overall score:")
         print(top[["name", "sector", "Value", "Quality", "Strength", "Growth", "Overall"]].round(0).to_string())
@@ -594,7 +604,7 @@ tr:last-child td{border-bottom:none}
 </head>
 <body>
 <div class="wrap">
-  <nav class="switch"><a href="index.html">Technical</a><a class="on" href="#">Fundamental</a></nav>
+  <nav class="switch"><a href="index.html">Technical</a><a class="on" href="#">Fundamental</a><a href="watchlist.html">Watchlist</a></nav>
   <header>
     <div><h1>S&amp;P 500 Fundamentals</h1><div class="sub" id="asof"></div></div>
     <button class="iconbtn" id="theme" title="Toggle light/dark">◐ Theme</button>
