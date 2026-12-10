@@ -15,6 +15,7 @@ What's new in v2
   * Robustness: median edge, edge excluding 2020, edge year by year.
   * Trend STATES (e.g. "above the 200-day") tested alongside one-day EVENTS.
   * A plain-English verdict for every signal (also shown on the dashboard).
+  * v4: Weinstein 10-week / 30-week rising averages (Stage 2 / Stage 4).
   * v3: momentum ranking, pullback-in-uptrend setups, and the Buy Score
     (top 25 candidates each day) used by the screener's Buy Candidates tab.
 
@@ -67,6 +68,8 @@ SIGNAL_META = {
     "Enter Bull MA Stack": ("Event", "bull"),
     "Enter Bear MA Stack": ("Event", "bear"),
     "Setup: Pullback in Uptrend": ("Event", "bull"),
+    "30W Turns Up": ("Event", "bull"),
+    "Enter Stage 2": ("Event", "bull"),
     "Setup: RSI < 40 in Uptrend": ("Event", "bull"),
     "State: 8 above 21 EMA": ("State", "bull"),
     "State: 8 below 21 EMA": ("State", "bear"),
@@ -78,6 +81,9 @@ SIGNAL_META = {
     "State: Bear MA Stack": ("State", "bear"),
     "State: Within 5% of 52W High": ("State", "bull"),
     "State: 20%+ Below 52W High": ("State", "bear"),
+    "State: Stage 2 (above rising 30W)": ("State", "bull"),
+    "State: 10W & 30W Rising": ("State", "bull"),
+    "State: Stage 4 (below falling 30W)": ("State", "bear"),
     "State: Top 20% Momentum": ("State", "bull"),
     "State: Bottom 20% Momentum": ("State", "bear"),
     "Buy Score: Top 25": ("Score", "bull"),
@@ -183,6 +189,27 @@ def buy_score(close, sma50, sma200, rsi14, universe=None, top=25):
     return score, top_n, mom_pct
 
 
+def weekly_ma(close, weeks):
+    """Weinstein-style moving average of WEEKLY closes, as a daily series.
+    The current (unfinished) week uses the latest close, like a weekly chart,
+    so on any day only prices known that day are used (no look-ahead)."""
+    wk = close.index.to_period("W-FRI")
+    wclose = close.groupby(wk).last()
+    prev = wclose.rolling(weeks - 1).sum().shift(1)        # the previous weeks-1 completed weeks
+    prev = prev.reindex(wk)
+    prev.index = close.index
+    return (prev + close) / weeks
+
+
+def weekly_trend(close, rising_days=20):
+    """10-week and 30-week averages and whether each is rising (higher than ~4 weeks ago)."""
+    ma10, ma30 = weekly_ma(close, 10), weekly_ma(close, 30)
+    up10 = (ma10 > ma10.shift(rising_days)).where(ma10.shift(rising_days).notna())
+    up30 = (ma30 > ma30.shift(rising_days)).where(ma30.shift(rising_days).notna())
+    dn30 = (ma30 < ma30.shift(rising_days)).where(ma30.shift(rising_days).notna())
+    return ma10, ma30, up10, up30, dn30
+
+
 def build_signals(close, high, low, vol, universe=None):
     ema8 = close.ewm(span=8, adjust=False).mean()
     ema21 = close.ewm(span=21, adjust=False).mean()
@@ -205,6 +232,11 @@ def build_signals(close, high, low, vol, universe=None):
     rsi14 = rsi(close)
     uptrend = above200 & (sma50 > sma200)
     score, top25, mom_pct = buy_score(close, sma50, sma200, rsi14, universe)
+    ma10w, ma30w, up10, up30, dn30 = weekly_trend(close)
+    up10, up30, dn30 = (x.fillna(False).astype(bool) for x in (up10, up30, dn30))
+    stage2 = (close > ma30w) & up30
+    stage4 = (close < ma30w) & dn30
+    both_up = (ma10w > ma30w) & up10 & up30
 
     valid = sma200.notna() & hi52.notna() & close.notna()   # same warm-up for every signal
     sig = {
@@ -222,6 +254,8 @@ def build_signals(close, high, low, vol, universe=None):
         "Enter Bull MA Stack": _first_in(bull_stack),
         "Enter Bear MA Stack": _first_in(bear_stack),
         "Setup: Pullback in Uptrend": ema_dn & uptrend,
+        "30W Turns Up": _first_in(up30 & ~up30.shift(1, fill_value=False)),
+        "Enter Stage 2": _first_in(stage2),
         "Setup: RSI < 40 in Uptrend": _first_in((rsi14 < 40) & uptrend),
         "State: 8 above 21 EMA": ema8 > ema21,
         "State: 8 below 21 EMA": ema8 < ema21,
@@ -233,6 +267,9 @@ def build_signals(close, high, low, vol, universe=None):
         "State: Bear MA Stack": bear_stack,
         "State: Within 5% of 52W High": off_high >= -0.05,
         "State: 20%+ Below 52W High": off_high <= -0.20,
+        "State: Stage 2 (above rising 30W)": stage2,
+        "State: 10W & 30W Rising": both_up,
+        "State: Stage 4 (below falling 30W)": stage4,
         "State: Top 20% Momentum": mom_pct >= 0.8,
         "State: Bottom 20% Momentum": mom_pct <= 0.2,
         "Buy Score: Top 25": top25,
@@ -377,6 +414,9 @@ NOTES = [
     ("Buy Score", "Only stocks in an uptrend (price > 200-day, 50-day > 200-day) qualify. Score = 50% momentum percentile "
                   "(12-month return skipping the last month, vs. all S&P 500 members that day) + 50% pullback percentile "
                   "(lower RSI(14) = higher). 'Top 25' = the 25 highest scores each day, held as a daily state."),
+    ("10W / 30W", "Stan Weinstein's moving averages of WEEKLY closes (the current week uses the latest close). 'Rising' = higher "
+                  "than 4 weeks earlier. Stage 2 = price above a rising 30-week average; Stage 4 = below a falling one. "
+                  "'30W Turns Up' and 'Enter Stage 2' count once per 20 trading days."),
     ("Event vs State", "Events happen on one day (a cross, a new high). States describe a chart on any day (above the 200-day). "
                        "States are tested on every day they're true, so their counts are much larger."),
     ("Bearish signals", "For bear signals, underperformance or higher crash risk means the warning worked."),
