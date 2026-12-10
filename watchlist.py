@@ -403,13 +403,18 @@ $("ins-name").textContent = PROVEN ? "Suggested buys" : "Insider buys";
   h += `<p>Trigger: an officer or director bought at least ${m ? money(m.min_value) : "$50K"} of their own company's stock on the open market, in filings from the last ${m ? m.window : 60} days (SEC Form 4). Insider sales are ignored, because insiders sell for many reasons (taxes, diversifying, a house) but usually buy because they expect the stock to rise.</p>`;
   if (!IB) h += `<p><span class="status y">Not backtested yet</span> Results appear after the next Fundamentals backtest run. Until then this is a plain list of insider purchases, not a suggestion.</p>`;
   else {
+    const LBL = {ins_any: "Insider buying alone", ins_quality: "Insider buying + Quality filter", ins_quality_trend: "Insider buying + Quality + trend filters"};
     const keys = ["ins_any","ins_quality","ins_quality_trend"].filter(k => IB[k]);
+    const cells = x => `<td>${sgn(x.excess_3m,2)}%</td><td>${sgn(x.excess_3m_2019,2)}%</td><td>${esc(x.years_positive)}</td><td>${fmt(x.crash,1)}%</td><td>${x.n}</td>`;
     const row = k => { const x = IB[k]; const used = IDEC.rule === k;
-      return `<tr><td>${esc(x.label)}${k !== "ins_any" ? ` <span class="${x.passes?"pass":"fail"}">${x.passes?"✓ kept":"✕ not kept"}</span>` : ""}${used ? " <b>← used</b>" : ""}</td><td>${sgn(x.excess_3m,2)}%</td><td>${sgn(x.excess_3m_2019,2)}%</td><td>${esc(x.years_positive)}</td><td>${fmt(x.crash,1)}%</td><td>${x.n}</td></tr>`; };
-    h += `<div class="rmt" style="border-top:0;padding-top:0"><div class="tw"><table class="num"><tr><th>Backtest ${esc((IB.ins_any||{}).period||"")}</th><th>vs avg 3M</th><th>2019+</th><th>Yrs +</th><th>Fell 20%+</th><th>Cases</th></tr>${keys.map(row).join("")}</table></div></div>`;
-    h += `<p>Typical stock fell 20%+ within 6 months: ${fmt((IB.ins_any||{}).crash_base,0)}%. A filter is kept only if it's at least as good as the simpler rule on every measure.</p>`;
-    h += PROVEN ? `<p><span class="status g">Cleared the bar</span> The rule beat the average stock by at least ${IDEC.bar.edge}% per 3 months, in at least ${Math.round(IDEC.bar.years*100)}% of years, and after 2019 too.</p>`
-                : `<p><span class="status y">Didn't clear the bar</span> The rule needs an edge of at least ${IDEC.bar.edge}% per 3 months, positive in ${Math.round(IDEC.bar.years*100)}% of years and after 2019. Until then these are research ideas, not suggestions.</p>`;
+      return `<tr><td>${esc(LBL[k] || x.label)}${used ? " <b>← used</b>" : k !== "ins_any" ? ` <span class="fail">(${x.passes ? "passed" : "not better than the rule above it"})</span>` : ""}</td>${cells(x)}</tr>`; };
+    const ctl = IB.control ? `<tr><td><i>Same filters without insider buying (comparison)</i></td>${cells(IB.control)}</tr>` : "";
+    h += `<div class="rmt" style="border-top:0;padding-top:0"><div class="tw"><table class="num"><tr><th>Backtest ${esc((IB.ins_any||{}).period||"")}</th><th>vs avg 3M</th><th>2019+</th><th>Yrs +</th><th>Fell 20%+</th><th>Cases</th></tr>${keys.map(row).join("")}${ctl}</table></div></div>`;
+    h += `<p>Each row adds a filter to insider buying; a filter is used only if it beats the simpler rule on every measure. Typical stock fell 20%+ within 6 months: ${fmt((IB.ins_any||{}).crash_base,0)}%.</p>`;
+    if (IDEC.insiders_add != null) h += `<p><b>What the insiders add:</b> <b class="${IDEC.insiders_add > 0 ? "good" : "bad"}">${sgn(IDEC.insiders_add,2)}%</b> per 3 months over the same filters without insider buying (${sgn(IDEC.insiders_add_2019,2)}% after 2019).</p>`;
+    const addsNote = IDEC.insiders_add != null ? ", and the insiders must add to the filters overall and after 2019" : "";
+    h += PROVEN ? `<p><span class="status g">Cleared the bar</span> The rule beat the average stock by at least ${IDEC.bar.edge}% per 3 months, in at least ${Math.round(IDEC.bar.years*100)}% of years and after 2019${IDEC.insiders_add != null ? ", and insider buying added to the filters on their own" : ""}.</p>`
+                : `<p><span class="status y">Didn't clear the bar</span> The rule needs an edge of at least ${IDEC.bar.edge}% per 3 months, positive in ${Math.round(IDEC.bar.years*100)}% of years and after 2019${addsNote}. Until then these are research ideas, not suggestions.</p>`;
   }
   if (m && !m.complete) h += `<p class="meh">Still catching up on recent filings; the list fills in over the next daily runs.</p>`;
   if (!m) h += `<p class="meh">No insider data yet: it appears after the next Daily dashboard run.</p>`;
