@@ -375,13 +375,13 @@ RM_VARIANTS = [("rm_not_bottom20", "Residual momentum not in the bottom 20%", 20
                ("rm_top_half", "Residual momentum in the top half", 50.0)]
 
 
-def _rule_stats(long, m, ex, ex6):
+def _rule_stats(long, m, ex, ex6, min_year=30):
     g = long[m & long["fwd_3M"].notna()]
     if not len(g):
         return None
     e = ex[g.index]
     yrs = e.groupby(pd.to_datetime(g["month"]).dt.year)
-    yearly = yrs.mean()[yrs.size() >= 30]
+    yearly = yrs.mean()[yrs.size() >= min_year]
     late = pd.to_datetime(g["month"]) >= pd.Timestamp(SPLIT_DATE)
     return {
         "per_month": round(float(m.groupby(long["month"]).sum().mean()), 1),
@@ -391,6 +391,7 @@ def _rule_stats(long, m, ex, ex6):
         "years_positive": f"{int((yearly > 0).sum())} / {len(yearly)}",
         "years_share": round(float((yearly > 0).mean()), 3) if len(yearly) else None,
         "crash": round(float((g["mdd_6M"] <= -0.20).mean() * 100), 1),
+        "n": int(len(g)),
     }
 
 
@@ -434,8 +435,67 @@ def watchlist_rules(long):
     return out
 
 
+# Insider buying rules, fixed in advance. Each filter is kept only if it's at least as good as the
+# simpler rule on every check; the final rule is called a "suggested buy" only if it also clears the bar below.
+INSIDER_RULES = [("ins_any", "Insider buying alone"),
+                 ("ins_quality", "+ Quality 60+, at most 1 red flag, not losing money"),
+                 ("ins_quality_trend", "+ Stage 2 or uptrend")]
+SUGGEST_MIN_EDGE = 0.5        # % per 3 months vs the average stock
+SUGGEST_MIN_YEARS = 0.6       # share of years with a positive edge
+INSIDER_MIN_YEAR = 15         # insider buys are rarer, so a year counts with 15+ observations
+
+
+def add_insider(long, uni, sess, months):
+    """Insider-buying trigger at each month-end (filings on or before that day only)."""
+    import insiders as I
+    ciks = set(int(c) for c in uni["cik"].dropna())
+    start = (pd.Timestamp(months[0]) - pd.Timedelta(days=I.WINDOW_DAYS + 5)).strftime("%Y-%m-%d")
+    print("Downloading SEC insider-trading data sets (Form 4)...")
+    p = I.history(sess, ciks, start=start)
+    trig = I.trigger_table(p, months)
+    tick = uni.drop_duplicates("ticker").set_index("ticker")["cik"].astype(int)
+    long["cik"] = long["ticker"].map(tick)
+    key = pd.MultiIndex.from_arrays([pd.to_datetime(long["month"]), long["cik"]])
+    t = trig.set_index(["date", "cik"])
+    long["ins"] = key.isin(t.index)
+    long["ins_n"] = t["insiders"].reindex(key).fillna(0).values
+    long["has_ins_data"] = pd.to_datetime(long["month"]) <= (p["filed"].max() if len(p) else pd.Timestamp("1900-01-01"))
+    print(f"  insider trigger: {int(long['ins'].sum())} stock-months out of {int(long['has_ins_data'].sum())}")
+    return long
+
+
+def insider_rules(long):
+    import watchlist as W
+    if "ins" not in long or not long["ins"].any():
+        return None
+    ex = long["fwd_3M"] - long.groupby("month")["fwd_3M"].transform("mean")
+    ex6 = long["fwd_6M"] - long.groupby("month")["fwd_6M"].transform("mean")
+    base_crash = round(float((long.loc[long["has_ins_data"], "mdd_6M"] <= -0.20).mean() * 100), 1)
+    q = long["Quality"]
+    fund_ok = (q >= W.WATCH_MIN_QUALITY) & (long["nflags"] <= W.MAX_FLAGS) & ~long["losing"]
+    masks = {"ins_any": long["ins"], "ins_quality": long["ins"] & fund_ok,
+             "ins_quality_trend": long["ins"] & fund_ok & (long["stage2"] | long["uptrend"])}
+    out = {}
+    for key, label in INSIDER_RULES:
+        st = _rule_stats(long, masks[key], ex, ex6, INSIDER_MIN_YEAR)
+        if st:
+            out[key] = {**st, "label": label, "crash_base": base_crash}
+    chosen = "ins_any" if "ins_any" in out else None
+    for key in ("ins_quality", "ins_quality_trend"):
+        if chosen and key in out:
+            out[key]["passes"] = _better(out[key], out[chosen])
+            if out[key]["passes"]:
+                chosen = key
+    c = out.get(chosen)
+    proven = bool(c and c["excess_3m"] >= SUGGEST_MIN_EDGE and (c["years_share"] or 0) >= SUGGEST_MIN_YEARS
+                  and (c["excess_3m_2019"] or -1) > 0 and c["excess_6m"] > 0)
+    out["decision"] = {"rule": chosen, "label": c["label"] if c else None, "proven": proven,
+                       "bar": {"edge": SUGGEST_MIN_EDGE, "years": SUGGEST_MIN_YEARS}}
+    return out
+
+
 # --------------------------------------------------------------------------
-def write_outputs(res, metrics, cal, port, port_cal, period, wl=None, xlsx="fundamentals_backtest_results.xlsx", js="fundamentals_backtest.json"):
+def write_outputs(res, metrics, cal, port, port_cal, period, wl=None, ins=None, xlsx="fundamentals_backtest_results.xlsx", js="fundamentals_backtest.json"):
     rows = []
     for k, v in res.items():
         rows.append({"Score": k, "Verdict": v["verdict"], "Avg IC (3M)": v["ic"], "IC t-stat": v["ic_t"], "% months IC > 0": v["ic_pos"],
@@ -466,6 +526,8 @@ def write_outputs(res, metrics, cal, port, port_cal, period, wl=None, xlsx="fund
         port_df.to_excel(xw, sheet_name="Top 25 portfolio")
         if wl:
             pd.DataFrame({k: v for k, v in wl.items() if k != "decision"}).T.rename(index={"watch": "Watchlist rule", "risk": "Risk list rule"}).to_excel(xw, sheet_name="Watchlist rule")
+        if ins:
+            pd.DataFrame({k: v for k, v in ins.items() if k != "decision"}).T.to_excel(xw, sheet_name="Insider buying")
         notes.to_excel(xw, sheet_name="Notes", index=False)
         for ws in xw.book.worksheets:
             ws.column_dimensions["A"].width = 44
@@ -474,7 +536,8 @@ def write_outputs(res, metrics, cal, port, port_cal, period, wl=None, xlsx="fund
     out = {"period": period, "split": SPLIT_DATE, "scores": res, "calibration": cal,
            "portfolio": port, "portfolio_calibrated": {k: port_cal[k] for k in ("top", "beat_months")},
            "metrics": {m: {"ic": round(float(r["Avg IC"]), 4), "t": round(float(r["IC t-stat"]), 2)} for m, r in metrics.iterrows()},
-           "watchlist": ({k: ({**v, "period": period} if k != "decision" else v) for k, v in wl.items()} if wl else None)}
+           "watchlist": ({k: ({**v, "period": period} if k != "decision" else v) for k, v in wl.items()} if wl else None),
+           "insider": ({k: ({**v, "period": period} if k != "decision" else v) for k, v in ins.items()} if ins else None)}
     with open(js, "w") as fh:
         json.dump(out, fh)
     return summary
@@ -484,7 +547,7 @@ def month_list(close):
     return [d.strftime("%Y-%m-%d") for d in pd.date_range(FIRST_MONTH, close.index[-1], freq="ME")]
 
 
-def run(uni, membership, snaps, adj, close, splits, spy, factors=None):
+def run(uni, membership, snaps, adj, close, splits, spy, factors=None, sess=None):
     """snaps: {ticker: {month-end: point-in-time fundamentals}} (see company_snapshots)."""
     months = month_list(close)
     members = TB.membership_mask(membership, close.index, close.columns)
@@ -493,18 +556,30 @@ def run(uni, membership, snaps, adj, close, splits, spy, factors=None):
     long = add_forward(long, adj, spy)
     long = add_technical(long, close, adj, factors)
     wl = watchlist_rules(long)
+    ins = None
+    if sess is not None:
+        try:
+            long = add_insider(long, uni, sess, months)
+            ins = insider_rules(long)
+        except Exception as e:  # noqa: BLE001
+            print(f"  Insider backtest skipped ({e})")
     cal = calibrate(long)
     res, metrics, _ = evaluate(long)
     port = portfolio(long, adj, "Overall")
     port_cal = portfolio(long, adj, "Calibrated")
     period = f"{long['month'].min()} to {long['month'].max()}"
-    summary = write_outputs(res, metrics, cal, port, port_cal, period, wl)
+    summary = write_outputs(res, metrics, cal, port, port_cal, period, wl, ins)
     print(f"\nWatchlist rule: {wl.get('watch')}\nRisk list rule: {wl.get('risk')}")
     for k, _, _ in RM_VARIANTS:
         if k in wl:
             print(f"  + {wl[k]['label']}: {wl[k]} -> {'passes' if wl[k]['passes'] else 'does not pass'}")
     if "decision" in wl:
         print(f"Watchlist residual momentum filter: {wl['decision']['label'] or 'none adopted (keeping the current rule)'}")
+    if ins:
+        for k, _ in INSIDER_RULES:
+            if k in ins:
+                print(f"  {ins[k]['label']}: {ins[k]}")
+        print(f"Insider rule used: {ins['decision']['label']} -> {'SUGGESTED BUYS (cleared the bar)' if ins['decision']['proven'] else 'research list only (did not clear the bar)'}")
     return long, summary, cal, port
 
 
@@ -544,7 +619,7 @@ def main():
         factors = TB.factor_returns("2005-01-01")
     except Exception as e:  # noqa: BLE001
         print(f"  Residual momentum skipped ({e})")
-    long, summary, cal, port = run(uni, membership, snaps, adj, close, splits, spy, factors)
+    long, summary, cal, port = run(uni, membership, snaps, adj, close, splits, spy, factors, s)
     pd.set_option("display.width", 200)
     print("\nScores (top 20% vs average member, 3 months):\n")
     print(summary[["Verdict", "Avg IC (3M)", "IC t-stat", "Top 20% vs avg 3M %", "Top 20% years positive (3M)",
