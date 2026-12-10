@@ -307,7 +307,7 @@ def calibrate(long):
     return {"weights": {k: round(v, 3) for k, v in w.items()}, "in_sample_ic": {k: round(v, 4) for k, v in ics.items()},
             "ic_in": {"calibrated": round(ins_cal, 4), "equal": round(ins_eq, 4)},
             "ic_out": {"calibrated": round(oos_cal, 4), "equal": round(oos_eq, 4)},
-            "use": bool(oos_cal > oos_eq and oos_cal > 0)}
+            "use": bool(oos_cal >= F.MIN_OOS_IC and oos_cal - oos_eq >= F.MIN_OOS_GAIN)}
 
 
 def portfolio(long, adj, col, top=25):
