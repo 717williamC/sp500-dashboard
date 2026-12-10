@@ -608,7 +608,7 @@ a.tkl:hover{text-decoration:underline}
 </head>
 <body>
 <div class="wrap">
-  <nav class="switch"><a class="on" href="#">Technical</a><a href="fundamentals.html">Fundamental</a></nav>
+  <nav class="switch"><a class="on" href="#">Technical</a><a href="fundamentals.html">Fundamental</a><a href="watchlist.html">Watchlist</a></nav>
   <header>
     <div><h1>S&amp;P 500 Technical Screen</h1><div class="sub" id="asof"></div></div>
     <button class="iconbtn" id="theme" title="Toggle light/dark">◐ Theme</button>
@@ -935,6 +935,31 @@ $("sectors").innerHTML = D.sectors.length ? D.sectors.map(s =>
 """
 
 
+def export_technical(results, close, asof, path="technical_latest.json"):
+    """Per-stock technical state for the Watchlist page (watchlist.py)."""
+    import json
+    hl = [c for c in results.columns if c.startswith("New 52W High (")][0]
+    cl = close.ffill()
+    tail, tail50 = cl.iloc[-126::2], cl.rolling(50).mean().iloc[-126::2]
+    rows = {}
+    for t, r in results.iterrows():
+        rows[t] = {
+            "name": r["Name"] if isinstance(r["Name"], str) else t,
+            "sector": r["Sector"] if isinstance(r["Sector"], str) else "",
+            "close": _num(r["Close"]), "chg": _num(r["Chg %"]), "rsi": _num(r["RSI 14"], 0),
+            "off": _num(r["% Off 52W High"], 1), "stage": r["Stage"] if isinstance(r["Stage"], str) else None,
+            "a200": r["Above 200 SMA"] if r["Above 200 SMA"] is not None else None,
+            "m50": r["50 > 200 SMA"] if r["50 > 200 SMA"] is not None else None,
+            "e821": bool(r["8 > 21 EMA"]), "bull_days": _num(r["Days Since 8/21 Bull Cross"], 0),
+            "up30": bool(r["30W Rising"]) if r["30W Rising"] is not None and not (isinstance(r["30W Rising"], float) and np.isnan(r["30W Rising"])) else None,
+            "new_high": bool(r[hl]), "rv": _num(r["Rel Vol"]),
+            "px": [_num(v) for v in tail[t].values] if t in tail else [],
+            "ma": [_num(v) for v in tail50[t].values] if t in tail50 else [],
+        }
+    with open(path, "w") as fh:
+        json.dump({"asof": str(asof), "stocks": rows}, fh, default=lambda o: bool(o) if isinstance(o, (np.bool_,)) else str(o))
+
+
 # --------------------------------------------------------------------------
 def main():
     p = argparse.ArgumentParser(description="S&P 500 technical screener")
@@ -984,6 +1009,7 @@ def main():
         with open("etf_summary.json") as fh:
             etf_bt = json.load(fh)
     write_dashboard(results, screens, a.html, asof, a, bt, close, etf, etf_bt)
+    export_technical(results, close, asof)
 
     print(f"\nDone — {len(results)} stocks screened, data as of {asof}.")
     for k, v in screens.items():
