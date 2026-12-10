@@ -36,6 +36,9 @@ jobs:
       - name: Build the watchlist page
         continue-on-error: true
         run: python watchlist.py
+      - name: Build the weekly report
+        continue-on-error: true
+        run: python weekly.py
       - name: Prepare the website
         run: |
           mkdir -p site
@@ -44,6 +47,7 @@ jobs:
           cp apple-touch-icon.png icon-192.png icon-512.png manifest.webmanifest site/
           cp fundamentals.html site/ 2>/dev/null || true
           cp watchlist.html site/ 2>/dev/null || true
+          cp weekly.html site/ 2>/dev/null || true
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
