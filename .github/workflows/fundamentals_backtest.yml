@@ -1,0 +1,33 @@
+name: Fundamentals backtest
+
+on:
+  schedule:
+    - cron: "0 12 2 1,4,7,10 *"   # quarterly: 2nd of Jan, Apr, Jul, Oct, 7 am Eastern
+  workflow_dispatch:              # adds a "Run workflow" button
+
+permissions:
+  contents: write                 # lets it save the results back into the repository
+
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Backtest the fundamental scores
+        env:
+          SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
+        run: python fundamentals_backtest.py
+      - name: Save the results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
+          git add fundamentals_backtest.json fundamentals_backtest_results.xlsx
+          git commit -m "Fundamentals backtest refresh" || echo "No changes"
+          git pull --rebase
+          git push
