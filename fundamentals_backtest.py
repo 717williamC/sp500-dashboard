@@ -193,6 +193,8 @@ def score_months(uni, snaps, members, close, factor, months):
         tdf = pd.DataFrame(table)
         df = F.compute(tdf.assign(cik=range(len(tdf))), {"companies": {str(i): cache[t] for i, t in enumerate(tdf["ticker"])}}, prices)
         keep = df[SCORES + ["Overall", "sector"] + list(METRICS)].copy()
+        keep["nflags"] = df["flags"].apply(len)
+        keep["losing"] = df["flags"].apply(lambda f: "Losing money" in f)
         keep["month"], keep["day"] = m, day
         frames.append(keep.reset_index())
     return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
@@ -343,8 +345,49 @@ def portfolio(long, adj, col, top=25):
     return out
 
 
+def add_technical(long, close):
+    """Technical state at each month-end from prices up to that day (same definitions as the screener)."""
+    c = close.ffill(limit=5)
+    _, ma30, _, up30, dn30 = TB.weekly_trend(c)
+    sma50, sma200 = c.rolling(50).mean(), c.rolling(200).mean()
+    states = {
+        "stage2": (c > ma30) & up30.fillna(False).astype(bool),
+        "stage4": (c < ma30) & dn30.fillna(False).astype(bool),
+        "uptrend": (c > sma200) & (sma50 > sma200),
+    }
+    key = pd.MultiIndex.from_arrays([long["day"], long["ticker"]])
+    for name, df in states.items():
+        st = df.stack()
+        long[name] = st.reindex(key).fillna(False).astype(bool).values
+    return long
+
+
+def watchlist_rules(long):
+    """The Watchlist page's exact rules, evaluated every month."""
+    import watchlist as W
+    q = long["Quality"]
+    watch = (q >= W.WATCH_MIN_QUALITY) & (long["stage2"] | long["uptrend"]) & (long["nflags"] <= W.MAX_FLAGS) & ~long["losing"]
+    risk = (q < W.RISK_MAX_QUALITY) & long["stage4"]
+    ex = long["fwd_3M"] - long.groupby("month")["fwd_3M"].transform("mean")
+    base_crash = float((long["mdd_6M"] <= -0.20).mean() * 100)
+    out = {}
+    for name, m in (("watch", watch), ("risk", risk)):
+        g = long[m & long["fwd_3M"].notna()]
+        e = ex[g.index]
+        yrs = e.groupby(pd.to_datetime(g["month"]).dt.year)
+        yearly = yrs.mean()[yrs.size() >= 30]
+        out[name] = {
+            "per_month": round(float(m.groupby(long["month"]).sum().mean()), 1),
+            "excess_3m": round(float(e.mean() * 100), 2),
+            "excess_6m": round(float((long.loc[g.index, "fwd_6M"] - long.groupby("month")["fwd_6M"].transform("mean")[g.index]).mean() * 100), 2),
+            "years_positive": f"{int((yearly > 0).sum())} / {len(yearly)}",
+            "crash": round(float((g["mdd_6M"] <= -0.20).mean() * 100), 1), "crash_base": round(base_crash, 1),
+        }
+    return out
+
+
 # --------------------------------------------------------------------------
-def write_outputs(res, metrics, cal, port, port_cal, period, xlsx="fundamentals_backtest_results.xlsx", js="fundamentals_backtest.json"):
+def write_outputs(res, metrics, cal, port, port_cal, period, wl=None, xlsx="fundamentals_backtest_results.xlsx", js="fundamentals_backtest.json"):
     rows = []
     for k, v in res.items():
         rows.append({"Score": k, "Verdict": v["verdict"], "Avg IC (3M)": v["ic"], "IC t-stat": v["ic_t"], "% months IC > 0": v["ic_pos"],
@@ -373,6 +416,8 @@ def write_outputs(res, metrics, cal, port, port_cal, period, xlsx="fundamentals_
         metrics.round(4).to_excel(xw, sheet_name="Each metric")
         calib.to_excel(xw, sheet_name="Calibration")
         port_df.to_excel(xw, sheet_name="Top 25 portfolio")
+        if wl:
+            pd.DataFrame(wl).T.rename(index={"watch": "Watchlist rule", "risk": "Risk list rule"}).to_excel(xw, sheet_name="Watchlist rule")
         notes.to_excel(xw, sheet_name="Notes", index=False)
         for ws in xw.book.worksheets:
             ws.column_dimensions["A"].width = 44
@@ -380,7 +425,8 @@ def write_outputs(res, metrics, cal, port, port_cal, period, xlsx="fundamentals_
                 ws.column_dimensions[col].width = 16
     out = {"period": period, "split": SPLIT_DATE, "scores": res, "calibration": cal,
            "portfolio": port, "portfolio_calibrated": {k: port_cal[k] for k in ("top", "beat_months")},
-           "metrics": {m: {"ic": round(float(r["Avg IC"]), 4), "t": round(float(r["IC t-stat"]), 2)} for m, r in metrics.iterrows()}}
+           "metrics": {m: {"ic": round(float(r["Avg IC"]), 4), "t": round(float(r["IC t-stat"]), 2)} for m, r in metrics.iterrows()},
+           "watchlist": ({k: {**v, "period": period} for k, v in wl.items()} if wl else None)}
     with open(js, "w") as fh:
         json.dump(out, fh)
     return summary
@@ -397,12 +443,15 @@ def run(uni, membership, snaps, adj, close, splits, spy):
     factor = pd.DataFrame({t: split_factor_after(splits[t]) for t in close.columns})
     long = score_months(uni[uni["ticker"].isin(close.columns)], snaps, members, close, factor, months)
     long = add_forward(long, adj, spy)
+    long = add_technical(long, close)
+    wl = watchlist_rules(long)
     cal = calibrate(long)
     res, metrics, _ = evaluate(long)
     port = portfolio(long, adj, "Overall")
     port_cal = portfolio(long, adj, "Calibrated")
     period = f"{long['month'].min()} to {long['month'].max()}"
-    summary = write_outputs(res, metrics, cal, port, port_cal, period)
+    summary = write_outputs(res, metrics, cal, port, port_cal, period, wl)
+    print(f"\nWatchlist rule: {wl['watch']}\nRisk list rule: {wl['risk']}")
     return long, summary, cal, port
 
 
