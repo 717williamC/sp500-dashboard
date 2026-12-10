@@ -568,6 +568,7 @@ def write_outputs(results, compare, xlsx, js, period):
             "edge": round(float(r["3M Edge %"]), 2), "edge6": round(float(r["6M Edge %"]), 2),
             "years_positive": r["Years Edge > 0"], "big6": round(float(r["6M Fell 20%+ %"]), 1),
             "verdict": r["Return Verdict"], "risk": r["Risk Verdict (6M)"],
+            "ex2020": None if pd.isna(r["3M Edge ex-2020 %"]) else round(float(r["3M Edge ex-2020 %"]), 2),
         }
     with open(js, "w") as fh:
         json.dump(out, fh, indent=1)
