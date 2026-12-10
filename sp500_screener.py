@@ -759,6 +759,7 @@ function btBox(s){
   const base = D.btbase ? D.btbase.big6 : null;
   return `<div class="h">Backtest · ${isState ? "while in this condition" : "after this signal"} · next 3 months${label}</div>
     <div class="row num"><span>vs avg stock <b class="${e>0?"good":e<0?"bad":""}">${sgn(e)}%</b></span><span>Edge positive <b>${esc(b.years_positive)}</b> yrs</span><span>Avg <b>${sgn(b.avg)}%</b></span></div>
+    <div class="row num" style="margin-top:2px"><span class="meh">Robustness:</span><span>6 months <b class="${b.edge6>0?"good":b.edge6<0?"bad":""}">${sgn(b.edge6)}%</b></span>${b.ex2020!==undefined ? `<span>without 2020 <b class="${b.ex2020>0?"good":b.ex2020<0?"bad":""}">${sgn(b.ex2020)}%</b></span>` : `<span class="meh">without 2020: after next backtest run</span>`}</div>
     <div class="v ${retCls}">${retTxt}</div>
     <div class="row num" style="margin-top:2px"><span class="${rc}"><b>${rt}</b></span><span class="meh">fell 20%+ within 6 mo: ${fmt(b.big6,0)}% vs ${fmt(base,0)}% typical</span></div>
     <div class="meh" style="margin-top:4px;font-size:12px">${esc(D.btperiod||"")}</div>`;
