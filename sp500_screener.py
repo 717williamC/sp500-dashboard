@@ -617,35 +617,68 @@ h1{font-size:24px;line-height:1.2;margin:0;letter-spacing:-.02em;font-weight:700
 .tab{border:0;background:transparent;color:var(--muted);font:inherit;font-weight:600;font-size:13px;padding:7px 14px;border-radius:7px;cursor:pointer}
 .tab.on{background:var(--panel);color:var(--ink);box-shadow:var(--shadow)}
 .view{display:none}.view.on{display:block}
-.guide{display:grid;grid-template-columns:220px minmax(0,1fr);gap:22px;align-items:start}
-.gindex{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;font-size:13px;padding-right:6px}
-.gindex a{display:block;color:var(--muted);text-decoration:none;padding:3px 8px;border-radius:6px}
+.guide{display:grid;grid-template-columns:230px minmax(0,1fr);gap:32px;align-items:start}
+.gindex{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto;font-size:13px;padding:4px 6px 4px 0;scrollbar-width:thin}
+.gindex a{display:block;color:var(--muted);text-decoration:none;padding:5px 10px;border-radius:8px;border-left:2px solid transparent;transition:background .2s,color .2s,border-color .2s}
 .gindex a:hover{background:var(--soft);color:var(--ink)}
-.gi-h{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--faint);font-weight:600;margin:12px 0 4px 8px}
+.gindex a.on{color:var(--ink);background:var(--soft);border-left-color:var(--accent);font-weight:600}
+.gi-h{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--faint);font-weight:650;margin:16px 0 4px 10px}
 .gi-h:first-child{margin-top:0}
-.gsec{margin-bottom:22px}
-.gsec h2{font-size:17px;margin:0 0 2px;letter-spacing:-.01em}
-.gnote{color:var(--muted);margin:0 0 10px;font-size:13px}
-.gcard{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:10px;box-shadow:var(--shadow);scroll-margin-top:12px;transition:box-shadow .3s,border-color .3s}
-.gcard.bear{border-left:3px solid color-mix(in srgb,var(--dn) 55%,var(--line))}
-.gcard.flash{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent)}
-.ghead{display:flex;align-items:center;gap:10px;margin-bottom:8px}
-.ghead h3{margin:0;font-size:15px}
-.gtag{font-size:11px;font-weight:600;border-radius:99px;padding:1px 8px;background:var(--soft);color:var(--muted)}
-.gtag.r{background:var(--dn-bg);color:var(--dn)} .gtag.a{background:var(--accent-soft);color:var(--accent)}
-.ggrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px}
-.ggrid p{margin:2px 0 0;font-size:13px;line-height:1.5}
-.gk{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--faint);font-weight:600}
-.gbt{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:13px;line-height:1.5}
-.gbt .gk{margin-right:6px}
-.glist{margin-top:10px;border:1px solid var(--line);background:var(--bg);color:var(--accent);font:inherit;font-size:13px;font-weight:600;border-radius:8px;padding:6px 12px;cursor:pointer}
-.gdefs{background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
-.gdef{display:grid;grid-template-columns:200px minmax(0,1fr);gap:14px;padding:9px 14px;border-bottom:1px solid var(--line);font-size:13px}
+.gmain{min-width:0;max-width:820px}
+.gsearch{position:relative;margin-bottom:22px}
+.gsearch input{width:100%;padding:11px 14px 11px 38px;border-radius:12px;font-size:14px;transition:border-color .2s,box-shadow .2s}
+.gsearch input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 20%,transparent)}
+.gsearch svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--faint)}
+.gjump{display:none;width:100%;margin-bottom:12px;padding:10px 12px;border-radius:12px;font-size:14px}
+.gstart{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px 22px;margin-bottom:34px;box-shadow:var(--shadow)}
+.gstart h2{font-size:19px;margin:0 0 4px;letter-spacing:-.01em}
+.gstart>p{margin:0 0 16px;color:var(--muted);font-size:14px;line-height:1.6;max-width:62ch}
+.gtiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.gtile{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:13px 15px}
+.gtile b{display:block;font-size:14px;margin-bottom:3px}
+.gtile p{margin:0;font-size:13.5px;line-height:1.6;color:var(--muted)}
+.gkinds{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:14px;font-size:13px;color:var(--muted)}
+.gsec{margin-bottom:40px;scroll-margin-top:16px}
+.gsec>h2{font-size:20px;margin:0 0 4px;letter-spacing:-.015em}
+.gnote{color:var(--muted);margin:0 0 16px;font-size:14px;line-height:1.6;max-width:62ch}
+.gcard{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px 22px;margin-bottom:14px;box-shadow:var(--shadow);scroll-margin-top:16px;transition:box-shadow .3s,border-color .3s,transform .3s}
+.gcard.bear{border-left:3px solid color-mix(in srgb,var(--dn) 60%,var(--line))}
+.gcard.flash{border-color:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 22%,transparent)}
+.ghead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.ghead h3{margin:0;font-size:17px;letter-spacing:-.01em}
+.gtag{font-size:11.5px;font-weight:650;border-radius:99px;padding:3px 10px;background:var(--soft);color:var(--muted);white-space:nowrap}
+.gtag.r{background:var(--dn-bg);color:var(--dn)} .gtag.a{background:var(--accent-soft);color:var(--accent)} .gtag.e{background:var(--up-bg);color:var(--up)}
+.gline{font-size:15.5px;line-height:1.55;margin:0 0 12px;font-weight:500}
+.gcard p.gtext{margin:0 0 14px;font-size:14px;line-height:1.65;color:var(--muted);max-width:66ch}
+.gex{background:var(--soft);border-radius:12px;padding:12px 15px;margin:0 0 14px;font-size:14px;line-height:1.6}
+.gex .gk{display:block;margin-bottom:3px}
+.guse{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.6;margin:0 0 14px}
+.guse .gk{flex:none;padding-top:3px}
+.gk{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--faint);font-weight:650}
+.grule{margin:0 0 14px;font-size:13.5px}
+.grule summary{cursor:pointer;color:var(--accent);font-weight:600;list-style:none;display:inline-flex;align-items:center;gap:6px;border-radius:6px}
+.grule summary::-webkit-details-marker{display:none}
+.grule summary::before{content:"";width:6px;height:6px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .2s}
+.grule[open] summary::before{transform:rotate(45deg)}
+.grule p{margin:8px 0 0;padding:10px 14px;border-left:2px solid var(--line);color:var(--muted);line-height:1.6;font-size:13.5px}
+.gbt{display:flex;flex-direction:column;gap:8px;padding-top:14px;border-top:1px solid var(--line)}
+.gpills{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.gpill{font-size:12px;font-weight:650;border-radius:99px;padding:3px 10px;background:var(--soft);color:var(--muted)}
+.gpill.good{background:var(--up-bg);color:var(--up)} .gpill.bad{background:var(--dn-bg);color:var(--dn)}
+.gbt p{margin:0;font-size:13.5px;line-height:1.6;color:var(--muted)}
+.gbt p b{color:var(--ink)}
+.gfoot{display:flex;justify-content:flex-end;margin-top:14px}
+.glist{border:1px solid var(--line);background:var(--bg);color:var(--accent);font:inherit;font-size:13px;font-weight:600;border-radius:99px;padding:7px 14px;cursor:pointer;transition:background .2s,border-color .2s}
+.glist:hover{background:var(--accent-soft);border-color:var(--accent)}
+.gdefs{background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
+.gdef{display:grid;grid-template-columns:190px minmax(0,1fr);gap:16px;padding:13px 18px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.6}
 .gdef:last-child{border-bottom:0}
 .gdef span{color:var(--muted)}
+.gempty{display:none;color:var(--muted);text-align:center;padding:30px 0;font-size:14px}
 .glink{display:inline-block;margin-top:6px;font-size:13px;font-weight:600;color:var(--accent);text-decoration:none}
 .glink:hover{text-decoration:underline}
-@media (max-width:860px){.guide{grid-template-columns:minmax(0,1fr)}.gindex{display:none}.ggrid{grid-template-columns:minmax(0,1fr)}.gdef{grid-template-columns:minmax(0,1fr);gap:2px}}
+@media (prefers-reduced-motion:reduce){.gcard,.gindex a,.glist,.grule summary::before{transition:none}}
+@media (max-width:860px){.guide{grid-template-columns:minmax(0,1fr);gap:0}.gindex{display:none}.gjump{display:block}.gtiles{grid-template-columns:minmax(0,1fr)}.gcard,.gstart{padding:16px}.gdef{grid-template-columns:minmax(0,1fr);gap:2px}.gfoot{justify-content:stretch}.glist{width:100%}}
 .sechead{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;flex-wrap:wrap;margin-bottom:16px}
 .sechead h2{font-size:18px;margin:0 0 4px;letter-spacing:-.01em}
 .sechead p{margin:0;color:var(--muted);max-width:620px}
@@ -799,10 +832,15 @@ a.tkl:hover{text-decoration:underline}
   </section>
 
   <section class="view" id="v-guide">
-    <div class="sechead"><div><h2>Guide</h2><p>What every screen is measuring, with the exact rule, a worked example, and what the backtest found (filled in from your latest results). Click "See today's list" on any card to jump to it.</p></div></div>
+    <div class="sechead"><div><h2>Guide</h2><p>What every screen looks for, in plain English, with an example and what history says about it.</p></div></div>
     <div class="guide">
       <nav class="gindex" id="gindex" aria-label="Guide contents"></nav>
-      <div><input id="gq" placeholder="Search the guide (e.g. RSI, golden cross, crash risk)…" autocomplete="off" style="width:100%;margin-bottom:12px"><div id="gbody"></div></div>
+      <div class="gmain">
+        <select class="gjump" id="gjump" aria-label="Jump to a screen"></select>
+        <div class="gsearch"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="gq" type="search" placeholder="Search: RSI, golden cross, crash risk…" autocomplete="off" aria-label="Search the guide"></div>
+        <div id="gbody"></div>
+        <p class="gempty" id="gempty">Nothing matches that search.</p>
+      </div>
     </div>
   </section>
 
@@ -1086,206 +1124,252 @@ $("sectors").innerHTML = D.sectors.length ? D.sectors.map(s =>
 // ---------- guide ----------
 const P = D.params || {cd:5, mcd:10, hl:5, top:25};
 const slug = s => "g-" + String(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+const KIND = {"Score":["Ranking","a"], "Trend state":["Ongoing",""], "Event":["Just happened","e"], "Risk":["Warning","r"]};
+const START = [
+  ["Moving average", "The average price over the last so many days. It smooths out the daily noise so you can see which way a stock is really heading. Price above a rising average usually means an uptrend."],
+  ["Fast vs. slow averages", "A short average (8 days) reacts quickly to new prices; a long one (200 days) moves slowly. When the fast one crosses the slow one, the trend may be changing."],
+  ["Momentum", "Stocks that have gone up the most over the past year have tended to keep going up for a while. Several screens here are built on that idea."],
+  ["The backtest", "Every card ends with how stocks on that screen did over the next 3 months, going back to 2009, compared with the average S&P 500 stock. It's history, not a promise."],
+];
 const GUIDE = [
- {group:"Strong stock on a dip", note:"Scores that look for stocks with a strong past year that have pulled back recently.", items:[
+ {group:"Strong stocks on a dip", note:"These look for stocks that did well over the past year but have slipped lately, the idea being to buy strength while it's on sale.", items:[
   {name:"Buy Candidates", tab:"cand", kind:"Score",
-   what:"Stocks in a healthy uptrend that have strong 12-month momentum but have cooled off lately. The idea: buy strength on a dip instead of chasing it.",
-   rule:`Only stocks above their 200-day with the 50-day above the 200-day qualify. Buy Score = 50% momentum rank (12-month return skipping the last month, vs. all S&P 500 stocks) + 50% pullback rank (lower RSI = bigger dip). The top ${P.top} are listed.`,
-   example:"A stock up 60% over the past year (top 3% of the index) whose RSI has slipped to 38 after a two-week dip scores near the top: both halves of the score are high.",
-   use:"A shortlist of strong names that are temporarily out of favor. Check the chart for support and the news for why it dipped."},
+   line:"Strong stocks that are taking a breather.",
+   plain:"It only looks at stocks that are already in a healthy uptrend. Among those, it favors the ones that rose the most over the past year and have cooled off the most recently.",
+   example:"A stock is up 60% over the past year, better than almost every other stock, but it's dipped over the last two weeks. It scores near the top.",
+   rule:`Must be above its 200-day average, with the 50-day above the 200-day. Buy Score = half momentum rank (12-month return, skipping the last month) + half pullback rank (lower 14-day RSI = bigger dip). Top ${P.top} shown.`,
+   use:"A shortlist to research. Look at the chart and the news to see why it dipped before doing anything."},
   {name:"Momentum Pullback", kind:"Score",
-   what:"Your formula: rewards stocks that rose for most of the year but fell over the last month, and only among stocks whose longer trend is still intact.",
-   rule:`Score = 12-month return − 3-month return − 3 × 1-month return. Among stocks in Stage 2 or above the 200-day with the 50-day above it, the top ${P.top} by score are listed.`,
-   example:"12-month +52%, 3-month +1.3%, 1-month −5% → 52 − 1.3 − 3×(−5) = 52 − 1.3 + 15 = +65.7. Strong year, flat recent quarter, dip last month.",
-   use:"Compare its results with the raw version: the trend filter removes the deepest drops."},
+   line:"A great year, a quiet few months, and a dip last month, but the bigger trend still intact.",
+   plain:"Gives points for a strong 12-month return, takes points away for a hot last 3 months, and gives extra points for a drop in the last month. Only stocks still in a long-term uptrend can qualify.",
+   example:"Up 52% this year, up 1% over 3 months, down 5% last month: 52 − 1 + (3 × 5) = a score of 66. Strong year, quiet quarter, recent dip.",
+   rule:`Score = 12-month return − 3-month return − 3 × 1-month return. Only stocks in Stage 2, or above the 200-day with the 50-day above it. Top ${P.top} shown.`,
+   use:"The safer version of the pullback idea, since the trend filter keeps out stocks that are breaking down."},
   {name:"Momentum Pullback (raw)", kind:"Score",
-   what:"The same formula with no trend filter, so it also picks stocks that fell hard last month even if their trend has broken.",
-   rule:`Score = 12-month return − 3-month return − 3 × 1-month return. Top ${P.top} across the whole S&P 500.`,
-   example:"A stock up 30% on the year that dropped 15% last month scores 30 − (−8) − 3×(−15) ≈ +83, near the top, even though the drop might be bad news.",
-   use:"Higher return potential but higher crash risk. If used at all, as a diversified basket of names to research, sized small, not as concentrated bets."},
+   line:"The same score with no safety filter.",
+   plain:"Uses the same math, but any stock can qualify, including ones that fell hard last month for a bad reason.",
+   example:"Up 30% this year but down 15% last month. The big drop pushes its score near the top, even if the drop was bad news.",
+   rule:`Score = 12-month return − 3-month return − 3 × 1-month return, across the whole S&P 500. Top ${P.top} shown.`,
+   use:"It can pick stocks that are breaking down, so look at the crash risk below. If you use it, spread out across many names and keep positions small."},
   {name:"12-1 Momentum (top 20%)", kind:"Trend state",
-   what:"Classic momentum from academic research (Jegadeesh and Titman, 1993): stocks that did best over the past year tend to keep doing well for a while.",
-   rule:"Momentum = price 1 month ago ÷ price 12 months ago − 1. The top fifth of the S&P 500 by this number. The last month is skipped because very recent moves tend to partly reverse.",
-   example:"A stock at $80 a year ago and $120 a month ago has 12-1 momentum of +50%. If that beats 80% of the index, it's on this list, whatever it did in the last month.",
-   use:"Shows which stocks the market has rewarded most. Compare its backtest box with Momentum Pullback to see which version of momentum worked better."},
+   line:"Last year's biggest winners.",
+   plain:"Ranks every stock by how much it rose over the past year, ignoring the most recent month, and keeps the top fifth. This is the classic momentum measure from academic research.",
+   example:"A stock was $80 a year ago and $120 a month ago. That's +50%. If that beats 80% of the index, it's on the list.",
+   rule:"Momentum = price 1 month ago ÷ price 12 months ago − 1. Top 20% of the S&P 500. The last month is skipped because very short-term moves tend to snap back.",
+   use:"Shows which stocks the market has rewarded most. Compare its history with Momentum Pullback below."},
   {name:"12-1 Momentum (bottom 20%)", kind:"Risk", bear:true,
-   what:"The weakest fifth of the index by the same momentum measure: last year's laggards.",
+   line:"Last year's biggest losers.",
+   plain:"The bottom fifth of the index by the same measure.",
+   example:"A stock that went from $100 to $70 over the year (not counting last month) is down 30% and likely lands here.",
    rule:"Bottom 20% of the S&P 500 by (price 1 month ago ÷ price 12 months ago − 1).",
-   example:"A stock that went from $100 to $70 between 12 months ago and 1 month ago has 12-1 momentum of −30% and likely lands here.",
-   use:"A risk screen. Check its crash risk below before owning names here."},
+   use:"A warning list. Check the crash risk below before owning anything here."},
  ]},
- {group:"Momentum, adjusted for market moves", note:"Residual momentum (Blitz, Huij & Van Vliet, 2011): momentum that's left after removing what the market and common factors explain.", items:[
+ {group:"Momentum that isn't just the market", note:"When the whole market rises, risky stocks rise even more, just because they're risky. These screens strip that out to find stocks that did well on their own.", items:[
   {name:"Residual Momentum (top 20%)", kind:"Trend state",
-   what:"Stocks whose strength over the past year came from the company itself, not just from riding the market or a size/value trend.",
-   rule:"Each month, regress the stock's monthly excess return on market, size (IWM − SPY) and value (IWD − IWF) over the past 36 months. Residual momentum = sum of the leftover returns for months t−12 to t−2 ÷ their standard deviation. Top fifth of the S&P 500.",
-   example:"Market +20% for the year. Stock A: +40% with beta 2.0, so 2.0 × 20% = 40% is fully explained by the market: residual ≈ 0%. Stock B: +25% with beta 0.7, expected 14%: residual ≈ +11%. B ranks higher here even though A's raw return was bigger.",
-   use:"Compare with 12-1 Momentum: in the research, residual momentum earned similar returns with about half the volatility and smaller momentum crashes."},
+   line:"Stocks that beat what the market alone would have given them.",
+   plain:"For each stock, it estimates how much it 'should' have moved given what the market (and small vs. large, cheap vs. expensive stocks) did. Whatever is left over is the company's own performance. Steady leftover gains rank highest.",
+   example:"The market is up 20%. Stock A is up 40%, but it always moves about twice as much as the market, so 40% is just what you'd expect: nothing extra. Stock B is up 25% but usually moves less than the market, so you'd only expect about 14%: it earned 11% on its own. B ranks higher here, even though A went up more.",
+   rule:"Each month, compare the stock's last 36 monthly returns with the market, size (IWM − SPY) and value (IWD − IWF). Add up the unexplained part over months 12 to 2 ago and divide by how bumpy it was. Top 20% of the S&P 500.",
+   use:"A steadier kind of momentum. In the original research it had fewer big crashes than plain momentum; check the history below for how it did here."},
   {name:"Residual Momentum, market-only (top 20%)", kind:"Trend state",
-   what:"The simplified version: removes only the market's effect (beta), not size or value.",
-   rule:"Same as above, but the regression uses the market factor alone. Top fifth of the S&P 500.",
-   example:"Uses exactly the Stock A / Stock B arithmetic above: return minus beta × market return.",
-   use:"Shows how much of the benefit comes from removing beta alone vs. also removing size and value effects."},
+   line:"The same idea, only removing the market's effect.",
+   plain:"Skips the small-vs-large and cheap-vs-expensive adjustments and only removes how much the stock normally follows the market.",
+   example:"It's exactly the Stock A and Stock B math above.",
+   rule:"Same as above, but compared with the market alone. Top 20% of the S&P 500.",
+   use:"Compare it with the full version. If the two look alike, removing the market is doing most of the work."},
   {name:"Residual Momentum (bottom 20%)", kind:"Risk", bear:true,
-   what:"Stocks with the weakest company-specific performance over the past year, after market, size and value effects are removed.",
-   rule:"Bottom fifth of the S&P 500 by 3-factor residual momentum.",
-   example:"A stock that fell 5% while its beta and factor exposures predicted a 15% gain has a strongly negative residual.",
-   use:"A risk screen: underperformance that the market doesn't explain. Check its crash risk below."},
+   line:"Stocks that did worse than the market says they should have.",
+   plain:"Underperformance that can't be blamed on the market. Something specific to the company has been going wrong.",
+   example:"Based on how the market did, a stock should have gained 15%. It fell 5% instead. That's a big shortfall of its own.",
+   rule:"Bottom 20% of the S&P 500 by the full residual momentum score.",
+   use:"A warning list. Check the crash risk below."},
  ]},
- {group:"Short-term trend (weeks)", note:"Built from the 8-day and 21-day exponential moving averages (EMAs), which react quickly to recent prices.", items:[
+ {group:"Short-term trend (weeks)", note:"Uses the 8-day and 21-day averages, which react quickly to new prices.", items:[
   {name:"8-21 Bull Cross", kind:"Event",
-   what:"Short-term momentum just turned up: recent prices are now rising faster than the past month's average.",
-   rule:`The 8-day EMA crossed above the 21-day EMA within the last ${P.cd} trading days.`,
-   example:"A stock drifts down for three weeks, then rallies for four days. The 8-day average catches up to and passes the 21-day: that day is the bull cross.",
-   use:"An early signal that selling has paused. Pair it with the longer trend."},
+   line:"The short-term trend just turned up.",
+   plain:"The last couple of weeks' prices have moved above the past month's average.",
+   example:"A stock drifts down for three weeks, then rallies for four days. The day the fast average passes the slow one is the cross.",
+   rule:`The 8-day EMA crossed above the 21-day EMA in the last ${P.cd} trading days.`,
+   use:"An early sign that selling has paused. It works best alongside the longer trend."},
   {name:"8-21 Bull Cross + Above 200", kind:"Event",
-   what:"A fresh short-term turn up in a stock that's already in a long-term uptrend: a dip that may be ending.",
-   rule:`8-day EMA crossed above the 21-day EMA in the last ${P.cd} trading days, and price is above its 200-day average.`,
-   example:"A stock in a year-long uptrend pulls back for two weeks, then its 8-day EMA crosses back above the 21-day while it's still above the 200-day.",
+   line:"A dip that may be ending, in a stock that's already in a long uptrend.",
+   plain:"The same short-term turn up, but only for stocks still above their long-term average.",
+   example:"A stock that's been climbing all year pulls back for two weeks, then turns back up while staying above its 200-day average.",
+   rule:`8-day EMA crossed above the 21-day in the last ${P.cd} trading days, and price is above the 200-day average.`,
    use:"The classic 'buy the dip in an uptrend' setup."},
   {name:"8-21 Bear Cross", kind:"Event", bear:true,
-   what:"Short-term momentum just turned down.",
-   rule:`The 8-day EMA crossed below the 21-day EMA within the last ${P.cd} trading days.`,
-   example:"After a strong run, a stock has five down days in seven. The 8-day average drops below the 21-day: bear cross.",
-   use:"A heads-up that a run is cooling."},
+   line:"The short-term trend just turned down.",
+   plain:"Recent prices have dropped below the past month's average.",
+   example:"After a strong run, a stock falls on five of seven days. The fast average dips under the slow one.",
+   rule:`The 8-day EMA crossed below the 21-day EMA in the last ${P.cd} trading days.`,
+   use:"A heads-up that a run is cooling off."},
   {name:"8 above 21 EMA", kind:"Trend state",
-   what:"The short-term trend is up right now (no cross needed).",
+   line:"The short-term trend is up right now.",
+   plain:"No cross needed. The fast average is simply above the slow one today.",
+   example:"Usually about half the S&P 500. Any stock that's risen steadily over the past month will be here.",
    rule:"The 8-day EMA is above the 21-day EMA today.",
-   example:"Usually around half of the S&P 500. A stock rising steadily over the last month will be here.",
-   use:"A quick read on short-term health, for a stock or (by the count) for the whole market."},
+   use:"A quick health check. The count also tells you how the whole market feels."},
  ]},
- {group:"Long-term trend (months)", note:"Built from the 50-day and 200-day simple moving averages, the most widely watched trend lines.", items:[
+ {group:"Long-term trend (months)", note:"Uses the 50-day and 200-day averages, the trend lines Wall Street watches most.", items:[
   {name:"Golden Cross", kind:"Event",
-   what:"The intermediate trend has moved above the long-term trend: often seen as the start of a lasting uptrend.",
-   rule:`The 50-day average crossed above the 200-day average within the last ${P.mcd} trading days.`,
-   example:"A stock bottoms in March and climbs through the summer. By August its 50-day average rises past its 200-day: golden cross.",
-   use:"Confirms a recovery, but late: by the time slow averages cross, much of the move has often happened."},
+   line:"The medium-term trend just moved above the long-term trend.",
+   plain:"Often seen as the start of a lasting uptrend. Because these averages are slow, it shows up late.",
+   example:"A stock bottoms in March and climbs all summer. By August its 50-day average rises past its 200-day.",
+   rule:`The 50-day average crossed above the 200-day average in the last ${P.mcd} trading days.`,
+   use:"Confirms a recovery. By the time it happens, much of the move is often already done."},
   {name:"Death Cross", kind:"Event", bear:true,
-   what:"The intermediate trend has dropped below the long-term trend.",
-   rule:`The 50-day average crossed below the 200-day average within the last ${P.mcd} trading days.`,
-   example:"A stock falls steadily for three months. Its 50-day average sinks below the 200-day: death cross.",
-   use:"Signals a damaged trend. See below for what happened next historically: it may surprise you."},
+   line:"The medium-term trend just fell below the long-term trend.",
+   plain:"The mirror image of the golden cross. It sounds scary, but check what actually happened next below.",
+   example:"A stock slides for three months. Its 50-day average sinks below its 200-day.",
+   rule:`The 50-day average crossed below the 200-day average in the last ${P.mcd} trading days.`,
+   use:"Marks a damaged trend. The history may surprise you."},
   {name:"50 above 200 SMA", kind:"Trend state",
-   what:"A long-term uptrend is in place.",
-   rule:"The 50-day average is above the 200-day average today.",
-   example:"A stock that has generally risen for the past 6–12 months will be here.",
-   use:"A basic filter for 'is this stock in an uptrend?'."},
+   line:"A long-term uptrend is in place.",
+   plain:"The 50-day average is above the 200-day average today.",
+   example:"Any stock that has mostly risen over the past 6 to 12 months.",
+   rule:"50-day simple moving average > 200-day simple moving average.",
+   use:"A basic answer to the question 'is this stock in an uptrend?'"},
   {name:"Above 200 SMA", kind:"Trend state",
-   what:"Price is above its long-term trend line.",
-   rule:"Today's close is above the 200-day simple moving average.",
-   example:"If a stock's 200-day average is $95 and it closes at $102, it's above.",
-   use:"The single most common trend test."},
+   line:"The price is above its long-term average.",
+   plain:"The simplest and most common trend test there is.",
+   example:"The 200-day average is $95 and the stock closes at $102. It's above.",
+   rule:"Today's close > 200-day simple moving average.",
+   use:"A quick first filter."},
  ]},
- {group:"Weekly trend: Stan Weinstein's stages", note:"Built from weekly closes, like a weekly chart. 'Rising' means the average is higher than it was 4 weeks ago.", items:[
+ {group:"Weekly trend (Weinstein's stages)", note:"Based on weekly charts, from Stan Weinstein's classic trading book. 'Rising' means the average is higher than it was about a month ago.", items:[
   {name:"Stage 2 (above rising 30W)", kind:"Trend state",
-   what:"Weinstein's 'advancing' stage: the stock is above a long-term average that is itself rising. His preferred stage to own.",
-   rule:"Price is above its 30-week moving average, and the 30-week average is higher than 4 weeks ago.",
-   example:"30-week average $88 and rising from $85 a month ago, stock at $96: Stage 2.",
+   line:"Above a long-term average that's also going up.",
+   plain:"Weinstein called this the 'advancing' stage, the one he liked to own.",
+   example:"The 30-week average is $88, up from $85 a month ago, and the stock is at $96.",
+   rule:"Price above the 30-week moving average, and the 30-week is higher than 4 weeks ago.",
    use:"A trend-health filter."},
   {name:"10W & 30W Rising", kind:"Trend state",
-   what:"The uptrend is confirmed on two timeframes: the 10-week (about 2½ months) and the 30-week (about 7 months).",
-   rule:"10-week average above the 30-week average, and both higher than 4 weeks ago.",
-   example:"10-week at $104 (up from $99), 30-week at $96 (up from $93): both rising, 10-week on top.",
-   use:"A stricter version of Stage 2 for strong, orderly uptrends."},
+   line:"A healthy uptrend on two timeframes at once.",
+   plain:"Both the 10-week (about 2½ months) and the 30-week (about 7 months) averages are rising, and the faster one is on top.",
+   example:"10-week at $104 (up from $99), 30-week at $96 (up from $93).",
+   rule:"10-week average above the 30-week, and both higher than 4 weeks ago.",
+   use:"A stricter version of Stage 2 for smooth, orderly uptrends."},
   {name:"30W Just Turned Up", kind:"Event",
-   what:"The long-term average has just started rising again after flattening or falling: a possible end to a basing period (Weinstein's Stage 1 → 2).",
-   rule:`The 30-week average became higher than its level 4 weeks earlier within the last ${P.mcd} trading days.`,
-   example:"A stock moves sideways for six months; its 30-week average flattens, then ticks up for the first time: it lands here.",
-   use:"Early notice of a possible new uptrend. Confirm with price breaking above the base."},
+   line:"A long-term average that just started rising again.",
+   plain:"After moving sideways or down, the 30-week average has just turned up for the first time. That can mean a new uptrend is starting.",
+   example:"A stock goes sideways for six months, its 30-week average flattens out, then ticks up.",
+   rule:`The 30-week average turned higher than its level 4 weeks earlier, in the last ${P.mcd} trading days.`,
+   use:"Early notice. Wait for the price to break above its sideways range."},
   {name:"Stage 4 (below falling 30W)", kind:"Risk", bear:true,
-   what:"Weinstein's 'declining' stage: below a falling long-term average. The stage he says to avoid.",
-   rule:"Price is below its 30-week average, and the 30-week is lower than 4 weeks ago.",
-   example:"30-week average $70 and falling from $74, stock at $62: Stage 4.",
-   use:"A risk screen."},
+   line:"Below a long-term average that's going down.",
+   plain:"Weinstein's 'declining' stage, the one he said to avoid.",
+   example:"The 30-week average is $70, down from $74, and the stock is at $62.",
+   rule:"Price below the 30-week average, and the 30-week is lower than 4 weeks ago.",
+   use:"A warning list."},
  ]},
- {group:"Highs and lows", note:"Based on the highest high and lowest low of the past 52 weeks (252 trading days).", items:[
+ {group:"Highs and lows", note:"Compares today's price with the highest and lowest prices of the past year.", items:[
   {name:"New 52W Highs", kind:"Event",
-   what:"The stock just traded above every price of the past year.",
-   rule:`Made a new 52-week high within the last ${P.hl} trading days.`,
-   example:"A stock whose highest price in the past year was $150 trades at $152: new 52-week high.",
-   use:"Shows leadership."},
+   line:"Trading higher than at any point in the past year.",
+   plain:"A sign of leadership. Buyers are willing to pay more than ever before.",
+   example:"The highest price all year was $150. Today it hit $152.",
+   rule:`Made a new 52-week high in the last ${P.hl} trading days.`,
+   use:"Shows which stocks are leading."},
   {name:"New 52W Highs on Volume", kind:"Event",
-   what:"A new high with unusually heavy trading, which traders read as stronger conviction behind the move.",
-   rule:`New 52-week high within the last ${P.hl} days on a day when volume was at least 1.5× its 50-day average.`,
-   example:"A stock that normally trades 2 million shares a day hits a new high on 3.5 million shares (1.75×).",
-   use:"A higher-conviction version of new highs. Check its backtest box to see whether the volume filter helped."},
+   line:"A new high, with far more shares trading hands than usual.",
+   plain:"Heavy trading on a breakout is read as stronger conviction behind the move.",
+   example:"It normally trades 2 million shares a day and hit a new high on 3.5 million.",
+   rule:`New 52-week high in the last ${P.hl} days, on a day with at least 1.5× the 50-day average volume.`,
+   use:"Check its history to see if the volume really mattered."},
   {name:"New 52W Lows", kind:"Event", bear:true,
-   what:"The stock just traded below every price of the past year.",
-   rule:`Made a new 52-week low within the last ${P.hl} trading days.`,
-   example:"A stock whose lowest price in the past year was $40 trades at $38.",
+   line:"Trading lower than at any point in the past year.",
+   plain:"A sign of weakness. No buyer has been willing to step in at higher prices.",
+   example:"The lowest price all year was $40. Today it hit $38.",
+   rule:`Made a new 52-week low in the last ${P.hl} trading days.`,
    use:"Signals weakness."},
  ]},
- {group:"Everything lined up", note:"All the moving averages in order at once.", items:[
+ {group:"Everything lined up", note:"Every average, from fastest to slowest, stacked in order.", items:[
   {name:"Bull MA Stack", kind:"Trend state",
-   what:"Every timeframe agrees the stock is going up.",
+   line:"Every timeframe agrees the stock is going up.",
+   plain:"Price is above the short averages, which are above the medium ones, which are above the long one.",
+   example:"Price $120 > 8-day $118 > 21-day $114 > 50-day $108 > 200-day $95.",
    rule:"Price > 8-day EMA > 21-day EMA > 50-day SMA > 200-day SMA.",
-   example:"Price $120, 8-day $118, 21-day $114, 50-day $108, 200-day $95: a perfect stack.",
    use:"The cleanest-looking uptrends."},
   {name:"Bear MA Stack", kind:"Risk", bear:true,
-   what:"Every timeframe agrees the stock is going down.",
+   line:"Every timeframe agrees the stock is going down.",
+   plain:"The perfect upside-down version of the bull stack.",
+   example:"Price $60 < 8-day $62 < 21-day $65 < 50-day $70 < 200-day $82.",
    rule:"Price < 8-day EMA < 21-day EMA < 50-day SMA < 200-day SMA.",
-   example:"Price $60, 8-day $62, 21-day $65, 50-day $70, 200-day $82.",
-   use:"A risk screen: the most consistent downtrends."},
+   use:"A warning list: the most consistent downtrends."},
  ]},
 ];
 const COLUMNS = [
-  ["6 months", "Mini price chart for the last 6 months. Green = up over the period, red = down. Dashed line = 50-day average."],
-  ["Off 52W High", "How far today's price is below the highest price of the past year. −10% means 10% below the peak."],
-  ["RSI", "Relative Strength Index (0–100), a speedometer of recent buying vs. selling over 14 days. Above 70 = ran up fast; below 30–40 = sold off."],
-  ["Buy Score", "0–100 score for Buy Candidates (momentum + pullback). A dash means the stock isn't in an uptrend, so it doesn't qualify."],
-  ["Mom. Pullback", "Your formula: 12-month return − 3-month return − 3 × 1-month return, in percentage points. Higher = strong year, recent dip."],
-  ["12–1 Mom.", "Return from 12 months ago to 1 month ago (classic momentum)."],
-  ["Resid. Mom.", "Residual momentum (3-factor): stock-specific performance over months t-12 to t-2 after removing market, size and value effects, divided by its volatility. About +2 or higher is strong and steady; below −2 is persistently weak."],
-  ["8 / 21", "Short-term trend: Bull if the 8-day EMA is above the 21-day, Bear if below. '3d' = days since it last flipped."],
-  ["50 / 200", "Long-term trend: Bull if the 50-day is above the 200-day, Bear if below, with days since the last cross."],
+  ["6 months", "A tiny price chart of the last 6 months. Green means up over that time, red means down. The dashed line is the 50-day average."],
+  ["Off 52W High", "How far the price is below its highest point of the past year. −10% means 10% below the peak."],
+  ["RSI", "A 0–100 gauge of recent buying vs. selling. Above 70 means it ran up fast. Below 30–40 means it's been sold off."],
+  ["Buy Score", "0–100 rank for Buy Candidates. A dash means the stock isn't in an uptrend, so it doesn't qualify."],
+  ["Mom. Pullback", "The pullback score: 12-month return − 3-month return − 3 × 1-month return. Higher means a strong year with a recent dip."],
+  ["12–1 Mom.", "The return from a year ago to a month ago."],
+  ["Resid. Mom.", "How much the stock beat what the market alone would explain, adjusted for how bumpy it was. +2 or higher is strong and steady; −2 or lower is consistently weak."],
+  ["8 / 21", "Short-term trend: Bull if the 8-day is above the 21-day, Bear if below, plus how many days since it flipped."],
+  ["50 / 200", "Long-term trend: Bull if the 50-day is above the 200-day, Bear if below, plus days since the last cross."],
   ["30-week", "Weinstein stage: Stage 2 (above a rising 30-week), Stage 4 (below a falling one), or Flat."],
   ["vs 200-day", "Whether today's price is above or below its 200-day average."],
 ];
 const TERMS = [
-  ["vs avg stock (the edge)", "How much stocks with this signal beat or lagged the average S&P 500 stock over the next 3 months. +1.0% = they did 1 percentage point better. Near 0 = no better than picking at random."],
-  ["Edge positive X / 17 yrs", "The luck test: in how many calendar years the edge was positive. A real pattern works most years; one that worked in 1 or 2 big years was probably luck."],
-  ["Avg", "The plain average return over the next 3 months, before comparing with anything."],
-  ["Verdict", "'Consistently beat' = edge of at least +0.5%, positive in at least 70% of years, and still positive without 2020. 'Consistently lagged' is the mirror image. Anything else = 'No reliable edge'."],
-  ["Crash risk (fell 20%+)", "How often the stock fell 20% or more at some point in the next 6 months, compared with about 19% for a typical stock. Lower = safer."],
-  ["Robustness: 6 months / without 2020", "The same edge over a longer horizon, and with the 2020 COVID crash and rebound removed. A real effect should hold on both."],
-  ["Event vs. condition", "An event happens on one day (a cross, a new high) and is tested from that day. A condition (above the 200-day) is tested on every day it's true. Boxes say 'after this signal' or 'while in this condition'."],
-  ["Tested as …", "The name of the backtest rule behind the screen, when it differs slightly. For example, the Bull MA Stack screen is tested as the condition of being in a bull stack."],
-  ["Point-in-time", "Each stock counts only while it was actually in the S&P 500, including companies later removed. That removes most survivorship bias. Companies that went bankrupt are still missing, which flatters 'buy the dip' signals a little."],
+  ["vs avg stock", "How much better or worse these stocks did over the next 3 months than the average S&P 500 stock. +1.0% means one percentage point better. Close to 0 means no better than picking at random."],
+  ["Edge positive X / Y yrs", "The luck test: how many years it came out ahead. Something real should work most years, not just one or two lucky ones."],
+  ["Avg", "The plain average 3-month return, before comparing it with anything."],
+  ["Verdict", "'Consistently beat' needs all three: at least +0.5%, ahead in at least 70% of years, and still ahead without 2020. Anything less is 'No reliable edge'."],
+  ["Crash risk", "How often a stock fell 20% or more at some point in the next 6 months. A typical stock does this about 19% of the time. Lower is safer."],
+  ["6 months / without 2020", "The same test over a longer stretch, and with the 2020 COVID crash and rebound removed. A real pattern should hold up in both."],
+  ["Just happened vs. ongoing", "'Just happened' screens (a cross, a new high) are tested from the day they happen. 'Ongoing' screens (above the 200-day) are tested on every day they're true."],
+  ["Fair history", "Each stock only counts while it was actually in the S&P 500, including companies that were later dropped. That way the past isn't made to look better by only using today's survivors."],
 ];
 function btSummary(b, bear){
-  if (!b) return `<span class="meh">Run the backtest to see historical results for this screen.</span>`;
+  if (!b) return `<p>No history yet. It fills in after the next backtest run.</p>`;
   const e = b.edge, outp = (b.verdict||"").startsWith("Consistently out"), under = (b.verdict||"").startsWith("Consistently under");
-  const cls = outp ? (bear ? "bad" : "good") : under ? (bear ? "good" : "bad") : "meh";
-  const verdict = outp ? (bear ? "Contrarian: these went on to beat the average stock" : "Consistently beat the average stock")
-                : under ? (bear ? "Warning worked: these consistently lagged" : "Consistently lagged the average stock") : "No reliable return edge";
-  const risk = (b.risk||"").startsWith("Lower") ? "lower crash risk" : (b.risk||"").startsWith("Higher") ? "higher crash risk" : "normal crash risk";
-  return `<b class="${cls}">${verdict}</b>, ${risk}. Over the next 3 months these stocks did <b>${sgn(e)}%</b> vs the average stock, positive in <b>${esc(b.years_positive||"—")}</b> years; ${fmt(b.big6,0)}% fell 20%+ within 6 months vs ${fmt(D.btbase ? D.btbase.big6 : null,0)}% typical.`;
+  const cls = outp ? (bear ? "bad" : "good") : under ? (bear ? "good" : "bad") : "";
+  const verdict = outp ? (bear ? "Bounced back: beat the average" : "Consistently beat the average")
+                : under ? (bear ? "Warning held up: lagged" : "Consistently lagged the average") : "No reliable edge";
+  const rk = (b.risk||"").startsWith("Lower") ? ["Lower crash risk","good"] : (b.risk||"").startsWith("Higher") ? ["Higher crash risk","bad"] : ["Normal crash risk",""];
+  const better = e == null ? "about the same as" : e >= 0 ? `<b>${sgn(e)}%</b> better than` : `<b>${sgn(e)}%</b> worse than`;
+  const yrs = String(b.years_positive||"—").replace(/\s*\/\s*/, " of ");
+  return `<div class="gpills"><span class="gk">History</span><span class="gpill ${cls}">${verdict}</span><span class="gpill ${rk[1]}">${rk[0]}</span></div>
+    <p>Over the next 3 months these stocks did ${better} the average stock, and came out ahead in <b>${esc(yrs)}</b> years. <b>${fmt(b.big6,0)}%</b> of them dropped 20% or more within 6 months (typical: ${fmt(D.btbase ? D.btbase.big6 : null,0)}%).</p>`;
 }
 function renderGuide(){
   const allScreens = D.screens;
   const btFor = name => (allScreens.find(s => s.name === name) || {}).bt;
-  const card = it => `<article class="gcard ${it.bear?"bear":""}" id="${slug(it.name)}" data-text="${esc((it.name+" "+it.what+" "+it.rule+" "+it.example+" "+it.use).toLowerCase())}">
-      <div class="ghead"><h3>${esc(it.name)}</h3><span class="gtag ${it.bear?"r":it.kind==="Score"?"a":""}">${esc(it.kind)}</span></div>
-      <div class="ggrid">
-        <div><div class="gk">What it looks for</div><p>${esc(it.what)}</p></div>
-        <div><div class="gk">The rule</div><p>${esc(it.rule)}</p></div>
-        <div><div class="gk">Example</div><p>${esc(it.example)}</p></div>
-        <div><div class="gk">How to use it</div><p>${esc(it.use)}</p></div>
-      </div>
-      <div class="gbt"><span class="gk">What the backtest found</span> ${btSummary(btFor(it.name), it.bear)}</div>
-      <button class="glist" data-name="${esc(it.name)}" data-tab="${it.tab||"screens"}">See today's list →</button>
-    </article>`;
-  $("gindex").innerHTML = GUIDE.map(g => `<div class="gi-h">${esc(g.group)}</div>` + g.items.map(it => `<a href="#" data-id="${slug(it.name)}">${esc(it.name)}</a>`).join("")).join("")
-    + `<div class="gi-h">Reference</div><a href="#" data-id="g-columns">Table columns</a><a href="#" data-id="g-terms">Backtest terms</a>`;
-  $("gbody").innerHTML = GUIDE.map(g => `<section class="gsec"><h2>${esc(g.group)}</h2><p class="gnote">${esc(g.note)}</p>${g.items.map(card).join("")}</section>`).join("")
-    + `<section class="gsec" id="g-columns"><h2>Table columns</h2><div class="gdefs">${COLUMNS.map(([k,v]) => `<div class="gdef" data-text="${esc((k+" "+v).toLowerCase())}"><b>${esc(k)}</b><span>${esc(v)}</span></div>`).join("")}</div></section>`
-    + `<section class="gsec" id="g-terms"><h2>Backtest terms</h2><p class="gnote">How to read the backtest box on every screen. Period: ${esc(D.btperiod||"—")}.</p><div class="gdefs">${TERMS.map(([k,v]) => `<div class="gdef" data-text="${esc((k+" "+v).toLowerCase())}"><b>${esc(k)}</b><span>${esc(v)}</span></div>`).join("")}</div></section>`;
+  const card = it => { const k = KIND[it.kind] || [it.kind,""]; return `<article class="gcard ${it.bear?"bear":""}" id="${slug(it.name)}" data-text="${esc([it.name,k[0],it.line,it.plain,it.example,it.rule,it.use].join(" ").toLowerCase())}">
+      <div class="ghead"><h3>${esc(it.name)}</h3><span class="gtag ${k[1]}">${esc(k[0])}</span></div>
+      <p class="gline">${esc(it.line)}</p>
+      <p class="gtext">${esc(it.plain)}</p>
+      <div class="gex"><span class="gk">Example</span>${esc(it.example)}</div>
+      <div class="guse"><span class="gk">Use it</span><span>${esc(it.use)}</span></div>
+      <details class="grule"><summary>The exact rule</summary><p>${esc(it.rule)}</p></details>
+      <div class="gbt">${btSummary(btFor(it.name), it.bear)}</div>
+      <div class="gfoot"><button class="glist" data-name="${esc(it.name)}" data-tab="${it.tab||"screens"}">See today's list →</button></div>
+    </article>`; };
+  const defs = rows => `<div class="gdefs">${rows.map(([k,v]) => `<div class="gdef" data-text="${esc((k+" "+v).toLowerCase())}"><b>${esc(k)}</b><span>${esc(v)}</span></div>`).join("")}</div>`;
+  const start = `<section class="gstart gsec" id="g-start"><h2>Start here</h2><p>Each screen is a filter that pulls out stocks matching one pattern. Four ideas explain almost all of them.</p>
+      <div class="gtiles">${START.map(([k,v]) => `<div class="gtile"><b>${esc(k)}</b><p>${esc(v)}</p></div>`).join("")}</div>
+      <div class="gkinds"><span><span class="gtag e">Just happened</span> a fresh signal</span><span><span class="gtag">Ongoing</span> true right now</span><span><span class="gtag a">Ranking</span> a top-${P.top} list</span><span><span class="gtag r">Warning</span> a weak spot</span></div></section>`;
+  const idx = [["Basics", [["g-start","Start here"]]]].concat(GUIDE.map(g => [g.group, g.items.map(it => [slug(it.name), it.name])]), [["Reference", [["g-columns","Table columns"],["g-terms","Reading the history"]]]]);
+  $("gindex").innerHTML = idx.map(([h, ls]) => `<div class="gi-h">${esc(h)}</div>` + ls.map(([id,t]) => `<a href="#" data-id="${id}">${esc(t)}</a>`).join("")).join("");
+  $("gjump").innerHTML = `<option value="">Jump to…</option>` + idx.map(([h, ls]) => `<optgroup label="${esc(h)}">${ls.map(([id,t]) => `<option value="${id}">${esc(t)}</option>`).join("")}</optgroup>`).join("");
+  $("gjump").onchange = () => { const v = $("gjump").value; $("gjump").value = ""; if (v) openGuide(v); };
+  $("gbody").innerHTML = start + GUIDE.map(g => `<section class="gsec"><h2>${esc(g.group)}</h2><p class="gnote">${esc(g.note)}</p>${g.items.map(card).join("")}</section>`).join("")
+    + `<section class="gsec" id="g-columns"><h2>Table columns</h2><p class="gnote">What each column in the stock tables means.</p>${defs(COLUMNS)}</section>`
+    + `<section class="gsec" id="g-terms"><h2>Reading the history</h2><p class="gnote">How to read the backtest box on every screen. Tested over ${esc(D.btperiod||"the backtest period")}.</p>${defs(TERMS)}</section>`;
   $("gindex").querySelectorAll("a").forEach(a => a.onclick = ev => { ev.preventDefault(); openGuide(a.dataset.id); });
   $("gbody").querySelectorAll(".glist").forEach(b => b.onclick = () => seeList(b.dataset.name, b.dataset.tab));
   $("gq").oninput = () => {
     const q = $("gq").value.trim().toLowerCase();
     document.querySelectorAll("#gbody .gcard, #gbody .gdef").forEach(el => el.hidden = !!q && !el.dataset.text.includes(q));
-    document.querySelectorAll("#gbody .gsec").forEach(sec => sec.hidden = !!q && !sec.querySelector(".gcard:not([hidden]), .gdef:not([hidden])"));
+    const st = document.getElementById("g-start"); if (st) st.hidden = !!q;
+    document.querySelectorAll("#gbody .gsec:not(.gstart)").forEach(sec => sec.hidden = !!q && !sec.querySelector(".gcard:not([hidden]), .gdef:not([hidden])"));
+    $("gempty").style.display = q && !document.querySelector("#gbody .gcard:not([hidden]), #gbody .gdef:not([hidden])") ? "block" : "none";
   };
+  if ("IntersectionObserver" in window) {
+    const links = new Map([...$("gindex").querySelectorAll("a")].map(a => [a.dataset.id, a]));
+    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { links.forEach(a => a.classList.remove("on")); const a = links.get(e.target.id); if (a) { a.classList.add("on"); const n = $("gindex"); if (a.offsetTop < n.scrollTop || a.offsetTop > n.scrollTop + n.clientHeight - 40) n.scrollTop = a.offsetTop - 80; } } }), {rootMargin:"-15% 0px -75% 0px"});
+    document.querySelectorAll("#gbody .gcard, #g-start, #g-columns, #g-terms").forEach(el => io.observe(el));
+  }
 }
 function showTab(v){ const b = document.querySelector(`.tab[data-v="${v}"]`); if (b) b.click(); }
 function openGuide(id){
