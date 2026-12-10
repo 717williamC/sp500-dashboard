@@ -88,6 +88,10 @@ SIGNAL_META = {
     "State: Bottom 20% Momentum": ("State", "bear"),
     "Buy Score: Top 25": ("Score", "bull"),
     "Buy Score: 70+": ("Score", "bull"),
+    "Momentum Pullback: Top 25": ("Score", "bull"),
+    "Momentum Pullback: Top 25 in Uptrend": ("Score", "bull"),
+    "State: Top 20% Momentum Pullback": ("State", "bull"),
+    "State: Bottom 20% Momentum Pullback": ("State", "bear"),
 }
 
 
@@ -210,6 +214,15 @@ def weekly_trend(close, rising_days=20):
     return ma10, ma30, up10, up30, dn30
 
 
+def momentum_pullback(close):
+    """Momentum-adjusted pullback = 12-month return - 3-month return - 3 x 1-month return.
+    High = strong for most of the past year but down over the last month."""
+    r12 = close / close.shift(252) - 1
+    r3 = close / close.shift(63) - 1
+    r1 = close / close.shift(21) - 1
+    return r12 - r3 - 3 * r1
+
+
 def build_signals(close, high, low, vol, universe=None):
     ema8 = close.ewm(span=8, adjust=False).mean()
     ema21 = close.ewm(span=21, adjust=False).mean()
@@ -237,6 +250,14 @@ def build_signals(close, high, low, vol, universe=None):
     stage2 = (close > ma30w) & up30
     stage4 = (close < ma30w) & dn30
     both_up = (ma10w > ma30w) & up10 & up30
+    # Momentum-adjusted pullback: 12-month return - 3-month return - 3 x 1-month return
+    mps = momentum_pullback(close)
+    if universe is not None:
+        mps = mps.where(universe)
+    guard = stage2 | uptrend
+    mps_top = mps.rank(axis=1, ascending=False, method="first") <= 25
+    mps_top_guard = mps.where(guard).rank(axis=1, ascending=False, method="first") <= 25
+    mps_pct = mps.rank(axis=1, pct=True)
 
     valid = sma200.notna() & hi52.notna() & close.notna()   # same warm-up for every signal
     sig = {
@@ -274,6 +295,10 @@ def build_signals(close, high, low, vol, universe=None):
         "State: Bottom 20% Momentum": mom_pct <= 0.2,
         "Buy Score: Top 25": top25,
         "Buy Score: 70+": score >= 70,
+        "Momentum Pullback: Top 25": mps_top,
+        "Momentum Pullback: Top 25 in Uptrend": mps_top_guard,
+        "State: Top 20% Momentum Pullback": mps_pct >= 0.8,
+        "State: Bottom 20% Momentum Pullback": mps_pct <= 0.2,
     }
     return {k: (v & valid).values for k, v in sig.items()}, valid.values
 
@@ -417,6 +442,8 @@ NOTES = [
     ("10W / 30W", "Stan Weinstein's moving averages of WEEKLY closes (the current week uses the latest close). 'Rising' = higher "
                   "than 4 weeks earlier. Stage 2 = price above a rising 30-week average; Stage 4 = below a falling one. "
                   "'30W Turns Up' and 'Enter Stage 2' count once per 20 trading days."),
+    ("Momentum Pullback", "12-month return - 3-month return - 3 x 1-month return, ranked across S&P 500 members each day. "
+                          "'Top 25' takes the 25 highest; 'in Uptrend' only considers stocks in Stage 2 or above the 200-day with the 50-day above it."),
     ("Event vs State", "Events happen on one day (a cross, a new high). States describe a chart on any day (above the 200-day). "
                        "States are tested on every day they're true, so their counts are much larger."),
     ("Bearish signals", "For bear signals, underperformance or higher crash risk means the warning worked."),
