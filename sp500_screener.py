@@ -200,6 +200,17 @@ def compute_signals(close, high, low, vol, cross_days=5, ma_cross_days=10, high_
     stage4 = (c < out["30W MA"]) & (last(dn30) == True)
     out["Stage"] = np.where(out["30W MA"].isna(), None, np.where(stage2, "Stage 2", np.where(stage4, "Stage 4", "Transition")))
 
+    # Momentum-adjusted pullback = 12M return - 3M return - 3 x 1M return (same as sp500_backtest.py)
+    if len(close) > 253:
+        r12, r3, r1 = (c / close.iloc[-1 - k] - 1 for k in (252, 63, 21))
+        out["MPS"] = (r12 - r3 - 3 * r1) * 100
+    else:
+        out["MPS"] = np.nan
+    out["MPS Pctile"] = out["MPS"].rank(pct=True) * 100
+    in_trend = (out["Stage"] == "Stage 2") | ((out["Above 200 SMA"] == True) & (out["50 > 200 SMA"] == True))
+    mps_raw = out["MPS"].rank(ascending=False, method="first") <= top
+    mps_guard = out["MPS"].where(in_trend).rank(ascending=False, method="first") <= top
+
     # Not enough history for the 200 SMA -> don't let NaN comparisons count as False signals
     short_hist = out["200 SMA"].isna()
     for col in ["50 > 200 SMA", "Above 200 SMA", "Bull MA Stack", "Bear MA Stack"]:
@@ -207,6 +218,8 @@ def compute_signals(close, high, low, vol, cross_days=5, ma_cross_days=10, high_
 
     screens = {
         "Buy Candidates": candidates,
+        "Momentum Pullback": mps_guard,
+        "Momentum Pullback (raw)": mps_raw,
         "8-21 Bull Cross": out["Days Since 8/21 Bull Cross"] < cross_days,
         "8-21 Bear Cross": out["Days Since 8/21 Bear Cross"] < cross_days,
         "8-21 Bull Cross + Above 200": (out["Days Since 8/21 Bull Cross"] < cross_days) & (out["Above 200 SMA"] == True),
@@ -288,7 +301,7 @@ def write_excel(results, screens, path, asof, settings):
                     elif isinstance(v, float):
                         if h and h.startswith("Days Since"):
                             cell.number_format = "0"
-                        elif h and (h == "Buy Score" or "Pctile" in h):
+                        elif h and (h in ("Buy Score", "MPS") or "Pctile" in h):
                             cell.number_format = "0"
                         elif h and ("%" in h or h in ("RSI 14", "Rel Vol")):
                             cell.number_format = "0.0"
@@ -358,6 +371,8 @@ def get_etf_view(close=None):
 SCREEN_INFO = {
     # screen name: (description, bearish?, backtest key)
     "Buy Candidates": ("The {top} highest Buy Scores today: strong 12-month momentum plus a short-term pullback, uptrends only.", False, "Buy Score: Top 25"),
+    "Momentum Pullback": ("Top {top} by 12-month return - 3-month return - 3 x 1-month return, among stocks still in an uptrend: strong over the year, dipped last month.", False, "Momentum Pullback: Top 25 in Uptrend"),
+    "Momentum Pullback (raw)": ("Top {top} by the same formula with no trend filter. Can include stocks that broke down last month.", False, "Momentum Pullback: Top 25"),
     "8-21 Bull Cross": ("8-day EMA crossed above the 21-day EMA in the last {cd} trading days.", False, "8-21 Bull Cross"),
     "8-21 Bull Cross + Above 200": ("Fresh 8/21 bullish cross while the stock is above its 200-day.", False, "8-21 Bull Cross + Above 200"),
     "8-21 Bear Cross": ("8-day EMA crossed below the 21-day EMA in the last {cd} trading days.", True, "8-21 Bear Cross"),
@@ -418,6 +433,7 @@ def write_dashboard(results, screens, path, asof, args, backtest=None, close=Non
             "a200": flag(r["Above 200 SMA"]), "a50": flag(r["Above 50 SMA"]),
             "stg": r["Stage"] if isinstance(r["Stage"], str) else None,
             "sc": _num(r["Buy Score"], 0), "mp": _num(r["Mom Pctile"], 0), "pp": _num(r["Pullback Pctile"], 0),
+            "mps": _num(r["MPS"], 1),
             "mom": _num(r["12-1 Mom %"], 1), "r3": _num(r["3M Return %"], 1),
             "px": sp[0], "ma": sp[1],
         })
@@ -781,7 +797,7 @@ const SCREENS = [{name:"All Stocks", desc:"Every stock in the universe.", bear:f
 let cur = 1, sortKey = "off", sortDir = -1;
 const COLS = [
   {k:"t", h:"Ticker", l:1}, {k:"px", h:"6 months", l:1}, {k:"n", h:"Name", l:1}, {k:"s", h:"Sector", l:1},
-  {k:"c", h:"Close"}, {k:"chg", h:"Day %"}, {k:"off", h:"Off 52W High"}, {k:"rsi", h:"RSI"}, {k:"sc", h:"Buy Score"},
+  {k:"c", h:"Close"}, {k:"chg", h:"Day %"}, {k:"off", h:"Off 52W High"}, {k:"rsi", h:"RSI"}, {k:"sc", h:"Buy Score"}, {k:"mps", h:"Mom. Pullback"},
   {k:"ed", h:"8 / 21"}, {k:"md", h:"50 / 200"}, {k:"stg", h:"30-week"}, {k:"a200", h:"vs 200-day"},
 ];
 const crossPill = (st, d) => st==null ? `<span class="pill n">n/a</span>` : `<span class="pill ${st?"u":"d"}">${st?"Bull":"Bear"}${d!=null?` ${fmt(d,0)}d`:""}</span>`;
@@ -795,6 +811,7 @@ function cell(r, k){
     case "chg": return `<td class="num ${r.chg>0?"good":r.chg<0?"bad":""}">${sgn(r.chg,2)}</td>`;
     case "off": return `<td class="num">${r.off==null?"—":fmt(r.off,1)+"%"}</td>`;
     case "rsi": return `<td class="num">${fmt(r.rsi,0)}</td>`;
+    case "mps": return `<td class="num">${r.mps==null?`<span class="meh">—</span>`:(r.mps>0?"+":"")+fmt(r.mps,1)}</td>`;
     case "sc": return `<td class="num">${r.sc==null?`<span class="meh">—</span>`:fmt(r.sc,0)}</td>`;
     case "ed": return `<td>${crossPill(r.e, r.ed)}</td>`;
     case "md": return `<td>${crossPill(r.m, r.md)}</td>`;
