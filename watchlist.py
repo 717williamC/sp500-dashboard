@@ -106,16 +106,66 @@ def risk_reasons(t, f):
     return r
 
 
+INSIDER_FILTERS = {   # rule key from the backtest -> which filters apply on top of the insider trigger
+    "ins_any": (False, False), "ins_quality": (True, False), "ins_quality_trend": (True, True)}
+
+
+def suggested(T, Fd, ins_live, ins_bt):
+    """Stocks with recent insider buying that pass the filters the backtest kept."""
+    if not ins_live:
+        return [], None
+    dec = (ins_bt or {}).get("decision") or {}
+    rule = dec.get("rule") or "ins_any"
+    need_fund, need_trend = INSIDER_FILTERS.get(rule, (False, False))
+    out = []
+    for tk, ins in ins_live.get("companies", {}).items():
+        t, f = T["stocks"].get(tk), Fd["companies"].get(tk)
+        if not t:
+            continue
+        f = f or {}
+        q, flags = f.get("Quality"), f.get("flags", [])
+        fund_ok = ok(q) and q >= WATCH_MIN_QUALITY and len(flags) <= MAX_FLAGS and "Losing money" not in flags
+        stage2 = t.get("stage") == "Stage 2"
+        uptrend = bool(t.get("a200")) and bool(t.get("m50"))
+        if (need_fund and not fund_ok) or (need_trend and not (stage2 or uptrend)):
+            continue
+        cautions = []
+        if t.get("stage") == "Stage 4":
+            cautions.append("Stage 4: below a falling 30-week average")
+        if ok(q) and q < RISK_MAX_QUALITY:
+            cautions.append(f"Low Quality score ({round(q)})")
+        cautions += [x for x in flags]
+        if ok(t.get("rsi")) and t["rsi"] >= 70:
+            cautions.append(f"RSI {round(t['rsi'])}: extended")
+        if ok(t.get("rm_pct")) and t["rm_pct"] <= 20:
+            cautions.append("Weak residual momentum: bottom 20% after removing the market")
+        good = []
+        if fund_ok:
+            good.append(f"Quality {round(q)}, no more than {MAX_FLAGS} red flag, profitable")
+        if stage2 or uptrend:
+            good.append("Healthy trend: " + ("Stage 2" if stage2 else "above the 200-day, 50-day above it"))
+        out.append({"t": tk, "name": f.get("name") or t.get("name") or ins.get("name"), "sector": f.get("sector") or t.get("sector"),
+                    "close": t.get("close"), "rsi": t.get("rsi"), "off": t.get("off"), "stage": t.get("stage"), "pe": f.get("pe"),
+                    "Q": q, "V": f.get("Value"), "S": f.get("Strength"), "G": f.get("Growth"), "rmp": t.get("rm_pct"),
+                    "px": t.get("px", []), "ma": t.get("ma", []), "ins": ins, "good": good, "cautions": cautions})
+    out.sort(key=lambda d: (-d["ins"]["insiders"], -d["ins"]["total"]))
+    return out, rule
+
+
 def build(tech_path="technical_latest.json", fund_path="fundamentals_latest.json",
-          bt_path="fundamentals_backtest.json", out="watchlist.html"):
+          bt_path="fundamentals_backtest.json", out="watchlist.html", ins_path="insiders_latest.json"):
     with open(tech_path) as fh:
         T = json.load(fh)
     with open(fund_path) as fh:
         Fd = json.load(fh)
-    bt = None
+    bt, ins_bt, ins_live = None, None, None
     if os.path.exists(bt_path):
         with open(bt_path) as fh:
-            bt = json.load(fh).get("watchlist")
+            full = json.load(fh)
+        bt, ins_bt = full.get("watchlist"), full.get("insider")
+    if os.path.exists(ins_path):
+        with open(ins_path) as fh:
+            ins_live = json.load(fh)
     decision = (bt or {}).get("decision") or {}
     rm_cut = decision.get("cut") if decision.get("adopt") else None
     rmtest = None
@@ -144,13 +194,17 @@ def build(tech_path="technical_latest.json", fund_path="fundamentals_latest.json
             risk.append({**base, "score": round(sum(parts) / len(parts)) if parts else None, "reasons": risk_reasons(t, f)})
     watch.sort(key=lambda d: -d["score"])
     risk.sort(key=lambda d: (d["score"] if d["score"] is not None else 99))
+    sugg, ins_rule = suggested(T, Fd, ins_live, ins_bt)
     payload = {"asof": T.get("asof"), "fund_asof": Fd.get("asof"), "watch": watch[:MAX_LIST], "watch_total": len(watch),
+               "sugg": sugg[:MAX_LIST], "sugg_total": len(sugg), "insbt": ins_bt, "insrule": ins_rule,
+               "insmeta": {k: ins_live.get(k) for k in ("asof", "window", "min_value", "complete")} if ins_live else None,
                "risk": risk[:MAX_LIST], "risk_total": len(risk), "bt": bt, "market": T.get("market"), "rmtest": rmtest,
                "rules": {"q": WATCH_MIN_QUALITY, "rq": RISK_MAX_QUALITY, "flags": MAX_FLAGS, "rm": rm_cut, "rmlabel": decision.get("label")}}
     html = PAGE.replace("__DATA__", json.dumps(payload, default=str).replace("</", "<\\/"))
     with open(out, "w", encoding="utf-8") as fh:
         fh.write(html)
-    print(f"Watchlist: {len(watch)} stocks qualify (showing top {min(len(watch), MAX_LIST)}); risk list: {len(risk)}.")
+    print(f"Watchlist: {len(watch)} stocks qualify (showing top {min(len(watch), MAX_LIST)}); risk list: {len(risk)}; "
+          f"insider-buying list: {len(sugg)}" + ("" if ins_live else " (no insiders_latest.json yet)") + ".")
     print(f"Saved: {os.path.abspath(out)}")
 
 
@@ -248,6 +302,14 @@ ul.why.bad li::before{content:"✕";color:var(--dn)}
 .rmt th{font-weight:600;color:var(--faint);font-size:11px;white-space:normal}
 .rmt td:first-child,.rmt th:first-child{text-align:left;white-space:normal}
 .rmt .pass{color:var(--up);font-weight:650} .rmt .fail{color:var(--faint)}
+.insbox{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;box-shadow:var(--shadow);margin-bottom:14px;font-size:13.5px;line-height:1.55}
+.insbox h3{margin:0 0 4px;font-size:15px}
+.insbox p{margin:4px 0;color:var(--muted)}
+.status{display:inline-block;font-weight:650;border-radius:99px;padding:2px 10px;font-size:12.5px;margin:4px 0}
+.status.g{background:var(--up-bg);color:var(--up)} .status.y{background:var(--warn-bg);color:var(--warn)}
+ul.ins{list-style:none;margin:0;padding:8px 10px;background:var(--soft);border-radius:10px;font-size:13px;display:grid;gap:3px}
+ul.ins li b{font-weight:650}
+.inshead{font-size:12.5px;font-weight:650;color:var(--ink)}
 @media (max-width:760px){.rules{grid-template-columns:1fr}}
 @media (max-width:520px){.rmt td:last-child,.rmt th:last-child{display:none}h1{font-size:20px}.facts{grid-template-columns:repeat(2,1fr)}}
 </style>
@@ -269,10 +331,12 @@ ul.why.bad li::before{content:"✕";color:var(--dn)}
   <nav class="tabs">
     <button class="tab on" data-v="watch">Watchlist <b id="n-watch"></b></button>
     <button class="tab" data-v="risk">Risk list <b id="n-risk"></b></button>
+    <button class="tab" data-v="ins"><span id="ins-name">Insider buys</span> <b id="n-ins"></b></button>
   </nav>
   <div class="tools"><select id="sector" aria-label="Sector"><option value="">All sectors</option></select><span class="count" id="count"></span></div>
   <section class="view on" id="v-watch"><div class="cards" id="c-watch"></div></section>
   <section class="view" id="v-risk"><div class="cards" id="c-risk"></div></section>
+  <section class="view" id="v-ins"><div class="insbox" id="insbox"></div><div class="cards" id="c-ins"></div></section>
 
   <div class="note"><b>How to use this:</b> the rules come from the backtests, which found these signals better at flagging risk than at picking winners. Treat the watchlist as names worth researching, not buy signals: open the chart, read the filings, check earnings dates and size positions for the risk. Not investment advice.</div>
 </div>
@@ -329,14 +393,52 @@ const btLine = (b, bear) => {
 };
 $("bt-watch").innerHTML = btLine(D.bt && D.bt.watch);
 $("bt-risk").innerHTML = btLine(D.bt && D.bt.risk, true);
-$("n-watch").textContent = D.watch_total; $("n-risk").textContent = D.risk_total;
+$("n-watch").textContent = D.watch_total; $("n-risk").textContent = D.risk_total; $("n-ins").textContent = D.sugg_total;
+const money = v => v >= 1e6 ? "$" + (v/1e6).toFixed(1) + "M" : "$" + Math.round(v/1e3) + "K";
+const IB = D.insbt, IDEC = IB && IB.decision, PROVEN = !!(IDEC && IDEC.proven);
+$("ins-name").textContent = PROVEN ? "Suggested buys" : "Insider buys";
+(() => {
+  const m = D.insmeta;
+  let h = `<h3>${PROVEN ? "Suggested buys: insiders buying, backed by the backtest" : "Insider buys: names to research"}</h3>`;
+  h += `<p>Trigger: an officer or director bought at least ${m ? money(m.min_value) : "$50K"} of their own company's stock on the open market, in filings from the last ${m ? m.window : 60} days (SEC Form 4). Insider sales are ignored, because insiders sell for many reasons (taxes, diversifying, a house) but usually buy because they expect the stock to rise.</p>`;
+  if (!IB) h += `<p><span class="status y">Not backtested yet</span> Results appear after the next Fundamentals backtest run. Until then this is a plain list of insider purchases, not a suggestion.</p>`;
+  else {
+    const keys = ["ins_any","ins_quality","ins_quality_trend"].filter(k => IB[k]);
+    const row = k => { const x = IB[k]; const used = IDEC.rule === k;
+      return `<tr><td>${esc(x.label)}${k !== "ins_any" ? ` <span class="${x.passes?"pass":"fail"}">${x.passes?"✓ kept":"✕ not kept"}</span>` : ""}${used ? " <b>← used</b>" : ""}</td><td>${sgn(x.excess_3m,2)}%</td><td>${sgn(x.excess_3m_2019,2)}%</td><td>${esc(x.years_positive)}</td><td>${fmt(x.crash,1)}%</td><td>${x.n}</td></tr>`; };
+    h += `<div class="rmt" style="border-top:0;padding-top:0"><div class="tw"><table class="num"><tr><th>Backtest ${esc((IB.ins_any||{}).period||"")}</th><th>vs avg 3M</th><th>2019+</th><th>Yrs +</th><th>Fell 20%+</th><th>Cases</th></tr>${keys.map(row).join("")}</table></div></div>`;
+    h += `<p>Typical stock fell 20%+ within 6 months: ${fmt((IB.ins_any||{}).crash_base,0)}%. A filter is kept only if it's at least as good as the simpler rule on every measure.</p>`;
+    h += PROVEN ? `<p><span class="status g">Cleared the bar</span> The rule beat the average stock by at least ${IDEC.bar.edge}% per 3 months, in at least ${Math.round(IDEC.bar.years*100)}% of years, and after 2019 too.</p>`
+                : `<p><span class="status y">Didn't clear the bar</span> The rule needs an edge of at least ${IDEC.bar.edge}% per 3 months, positive in ${Math.round(IDEC.bar.years*100)}% of years and after 2019. Until then these are research ideas, not suggestions.</p>`;
+  }
+  if (m && !m.complete) h += `<p class="meh">Still catching up on recent filings; the list fills in over the next daily runs.</p>`;
+  if (!m) h += `<p class="meh">No insider data yet: it appears after the next Daily dashboard run.</p>`;
+  $("insbox").innerHTML = h;
+})();
+function insCard(r, i){
+  const I = r.ins;
+  return `<div class="cc">
+    <div class="top"><span class="rk">#${i+1}</span><a class="tk" href="${scLink(r.t)}" target="_blank" rel="noopener">${esc(r.t)}</a>
+      <div class="score num"><b>${money(I.total)}</b><span>${I.insiders} insider${I.insiders>1?"s":""}</span></div></div>
+    <div class="nm" title="${esc(r.name)}">${esc(r.name)} · ${esc(r.sector||"")}</div>
+    ${spark(r.px, r.ma)}
+    <ul class="ins"><li class="inshead">Bought in the last ${D.insmeta ? D.insmeta.window : 60} days (latest filing ${esc(I.last_filed)})</li>${I.buys.slice(0,3).map(b => `<li><b>${money(b.value)}</b> · ${esc(b.title)} ${esc(b.owner)} · ${esc(b.date)}${b.price ? ` at $${fmt(b.price,2)}` : ""}</li>`).join("")}</ul>
+    <div class="chips">${chip("Quality", r.Q)}${chip("Strength", r.S)}${stagePill(r.stage)}${n(r.rmp)==null ? "" : `<span class="chip ${r.rmp>=80?"g":r.rmp<=20?"r":""}">Resid. mom. ${Math.round(r.rmp)}th pct</span>`}</div>
+    ${r.good.length ? `<ul class="why">${r.good.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+    ${r.cautions.length ? `<ul class="why caution">${r.cautions.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+    <div class="facts num"><div><span>Price</span><b>${n(r.close)==null?"—":"$"+fmt(r.close,2)}</b></div><div><span>P/E</span><b>${n(r.pe)==null?"—":fmt(r.pe)+"x"}</b></div>
+      <div><span>RSI</span><b>${fmt(r.rsi,0)}</b></div><div><span>Off high</span><b>${n(r.off)==null?"—":fmt(r.off)+"%"}</b></div></div>
+    <div class="links"><a href="${scLink(r.t)}" target="_blank" rel="noopener">Chart ↗</a><a href="fundamentals.html">Fundamentals</a><a href="https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${encodeURIComponent(I.cik)}&type=4&dateb=&owner=include&count=40" target="_blank" rel="noopener">Form 4 filings ↗</a></div>
+  </div>`;
+}
 
 document.querySelectorAll(".tab").forEach(b => b.onclick = () => {
   document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x===b));
   document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === "v-"+b.dataset.v));
+  document.querySelector(".rules").hidden = b.dataset.v === "ins";
   draw();
 });
-[...new Set(D.watch.concat(D.risk).map(r => r.sector).filter(Boolean))].sort().forEach(s => $("sector").insertAdjacentHTML("beforeend", `<option>${esc(s)}</option>`));
+[...new Set(D.watch.concat(D.risk, D.sugg).map(r => r.sector).filter(Boolean))].sort().forEach(s => $("sector").insertAdjacentHTML("beforeend", `<option>${esc(s)}</option>`));
 $("sector").onchange = draw;
 
 function spark(px, ma){
@@ -366,6 +468,12 @@ function card(r, i, isRisk){
   </div>`;
 }
 function draw(){
+  if ($("v-ins").classList.contains("on")) {
+    const sec = $("sector").value, list = D.sugg.filter(r => !sec || r.sector === sec);
+    $("c-ins").innerHTML = list.length ? list.map(insCard).join("") : `<div class="empty">No ${PROVEN ? "suggested buys" : "insider purchases"} ${sec ? "in this sector " : ""}right now.</div>`;
+    $("count").textContent = `${list.length} shown · most insiders buying first, then most dollars`;
+    return;
+  }
   const sec = $("sector").value, isRisk = $("v-risk").classList.contains("on");
   const list = (isRisk ? D.risk : D.watch).filter(r => !sec || r.sector === sec);
   $(isRisk ? "c-risk" : "c-watch").innerHTML = list.length ? list.map((r,i) => card(r, i, isRisk)).join("")
