@@ -1,0 +1,452 @@
+"""
+S&P 500 Fundamentals Backtest + Calibration
+-------------------------------------------
+Question: did the Value / Quality / Strength / Growth scores on the Fundamental
+page pick better S&P 500 stocks than average, 2012 to today?
+
+How it stays honest
+  * Point-in-time: at each month-end, a company is scored only with filings the SEC
+    had already published that day (each filing's "filed" date).
+  * Point-in-time membership: a company counts only while it was in the S&P 500
+    (github.com/fja05680/sp500), including companies later removed that still trade.
+  * Split-correct market caps: share counts from filings are put on today's
+    split-adjusted basis before multiplying by price.
+  * Entry is the trading day after month-end. No future data is used to score.
+
+Calibration
+  * Weights for the four scores are set from 2012-2018 only (in-sample): each score
+    gets weight in proportion to how well it predicted 3-month returns (its average
+    rank correlation, floored at zero).
+  * They are then tested once on 2019-today (out-of-sample). The dashboard uses the
+    calibrated weights only if they beat equal weights out-of-sample.
+
+Needs the SEC contact email:   %env SEC_CONTACT=you@example.com   (GitHub: the SEC_CONTACT secret)
+Run in Jupyter (same folder as fundamentals.py and sp500_backtest.py):
+    %run fundamentals_backtest.py           (~15-30 minutes: ~800 companies' full filing history)
+Output: fundamentals_backtest_results.xlsx and fundamentals_backtest.json (read by fundamentals.py)
+"""
+
+import argparse
+import json
+import os
+import time
+from io import StringIO
+
+import numpy as np
+import pandas as pd
+
+import fundamentals as F
+import sp500_backtest as TB
+
+START_PRICES = "2010-06-01"
+FIRST_MONTH = "2012-01-31"
+SPLIT_DATE = "2019-01-01"          # calibrate before, test on and after
+HORIZONS = {"3M": 63, "6M": 126, "12M": 252}
+SCORES = ["Value", "Quality", "Strength", "Growth"]
+METRICS = {   # metric: higher is better?
+    "pe": False, "ev_ebitda": False, "fcf_yield": True, "ps": False, "pb": False,
+    "roic": True, "roe": True, "op_m": True, "gross_m": True, "cash_conv": True,
+    "int_cov": True, "netdebt_ebitda": False, "debt_eq": False,
+    "rev_g1": True, "rev_g3": True, "eps_g1": True, "eps_g3": True,
+}
+
+# SIC code -> GICS-style sector, for companies no longer in the index (current members use real GICS sectors)
+SIC_RANGES = [
+    ((6500, 6553), "Real Estate"), ((6798, 6798), "Real Estate"), ((6000, 6799), "Financials"),
+    ((4900, 4949), "Utilities"), ((1300, 1399), "Energy"), ((2900, 2999), "Energy"),
+    ((2830, 2836), "Health Care"), ((3841, 3851), "Health Care"), ((8000, 8099), "Health Care"), ((8731, 8731), "Health Care"),
+    ((3570, 3579), "Information Technology"), ((3600, 3699), "Information Technology"), ((7370, 7379), "Information Technology"),
+    ((3820, 3829), "Information Technology"),
+    ((4800, 4899), "Communication Services"), ((2710, 2741), "Communication Services"), ((7810, 7829), "Communication Services"),
+    ((2000, 2199), "Consumer Staples"), ((2840, 2844), "Consumer Staples"), ((5400, 5499), "Consumer Staples"), ((5140, 5149), "Consumer Staples"),
+    ((1000, 1499), "Materials"), ((2600, 2699), "Materials"), ((2800, 2829), "Materials"), ((2850, 2899), "Materials"), ((3300, 3399), "Materials"),
+    ((3710, 3716), "Consumer Discretionary"), ((2300, 2399), "Consumer Discretionary"), ((5000, 5999), "Consumer Discretionary"),
+    ((7000, 7099), "Consumer Discretionary"), ((3940, 3949), "Consumer Discretionary"), ((7900, 7999), "Consumer Discretionary"),
+]
+
+
+def sic_sector(sic):
+    try:
+        sic = int(sic)
+    except (TypeError, ValueError):
+        return "Industrials"
+    for (lo, hi), name in SIC_RANGES:
+        if lo <= sic <= hi:
+            return name
+    return "Industrials"
+
+
+# --------------------------------------------------------------------------
+# Data
+# --------------------------------------------------------------------------
+def sec_session(contact):
+    import requests
+    s = requests.Session()
+    s.headers.update({"User-Agent": f"SP500 dashboard {contact}", "Accept-Encoding": "gzip, deflate"})
+    return s
+
+
+def cik_map(session):
+    r = session.get("https://www.sec.gov/files/company_tickers.json", timeout=60)
+    r.raise_for_status()
+    return {v["ticker"].upper().replace(".", "-"): int(v["cik_str"]) for v in r.json().values()}
+
+
+def build_universe(session):
+    """Point-in-time S&P 500 membership, with CIK and sector for every ticker we can price."""
+    cur = F.sp500_table()
+    cur_cik = dict(zip(cur["ticker"], cur["cik"]))
+    cur_sector = dict(zip(cur["ticker"], cur["sector"]))
+    membership = TB.load_membership(TB.MEMBERSHIP_URL, "2011-01-01")
+    tickers = sorted(set(cur["ticker"]) | set().union(*membership.values))
+    sec = cik_map(session)
+    rows = []
+    for t in tickers:
+        cik = cur_cik.get(t) or sec.get(t)
+        if cik:
+            rows.append({"ticker": t, "cik": int(cik), "sector": cur_sector.get(t), "name": t, "industry": ""})
+    uni = pd.DataFrame(rows)
+    # sector for former members from their SEC industry (SIC) code
+    for i in uni.index[uni["sector"].isna()]:
+        try:
+            r = session.get(f"https://data.sec.gov/submissions/CIK{uni.at[i, 'cik']:010d}.json", timeout=60)
+            uni.at[i, "sector"] = sic_sector(r.json().get("sic")) if r.status_code == 200 else "Industrials"
+        except Exception:  # noqa: BLE001
+            uni.at[i, "sector"] = "Industrials"
+        time.sleep(0.12)
+    return uni, membership
+
+
+def download_prices(tickers, start=START_PRICES):
+    import yfinance as yf
+    data = yf.download(sorted(set(tickers)) + ["SPY"], start=start, interval="1d", auto_adjust=False,
+                       actions=True, progress=True, threads=True, group_by="column")
+    adj, close, splits = data["Adj Close"], data["Close"], data["Stock Splits"].fillna(0)
+    keep = [t for t in adj.columns if t != "SPY" and adj[t].notna().sum() > 300]
+    return adj[keep], close[keep], splits[keep], adj["SPY"]
+
+
+def split_factor_after(splits_col):
+    """For each date d: product of split ratios AFTER d (to put an old share count on today's basis)."""
+    s = splits_col.replace(0, 1.0).fillna(1.0)
+    rev_cum = s[::-1].cumprod()[::-1]           # product from d to the end, including d
+    return (rev_cum / s).astype(float)          # exclude d itself
+
+
+# --------------------------------------------------------------------------
+# Snapshots: each company's fundamentals as known at each month-end
+# --------------------------------------------------------------------------
+def company_snapshots(facts, months):
+    """{month-end: extract(...) as of that date}, recomputed only when a new filing has appeared."""
+    filed = sorted({x.get("filed", "") for ns in ("us-gaap", "dei", "ifrs-full")
+                    for tag in facts.get("facts", {}).get(ns, {}).values()
+                    for rows in tag.get("units", {}).values() for x in rows if x.get("filed")})
+    if not filed:
+        return {}
+    out, last_key, last_val = {}, None, None
+    fd = np.array(filed)
+    for m in months:
+        i = np.searchsorted(fd, m, side="right") - 1
+        if i < 0:
+            continue
+        key = fd[i]
+        if key != last_key:
+            last_key, last_val = key, F.extract(facts, asof=key)
+        out[m] = last_val
+    return out
+
+
+# --------------------------------------------------------------------------
+# Scoring each month
+# --------------------------------------------------------------------------
+def score_months(uni, snaps, members, close, factor, months):
+    """Long table: one row per (month, ticker) with scores and metrics as known at that month-end."""
+    frames = []
+    for m in months:
+        mts = pd.Timestamp(m)
+        loc = close.index.searchsorted(mts, side="right") - 1
+        if loc < 0:
+            continue
+        day = close.index[loc]
+        mem = members.loc[day] if day in members.index else None
+        table, cache, prices = [], {}, {}
+        for r in uni.itertuples():
+            if mem is None or r.ticker not in mem.index or not mem[r.ticker]:
+                continue
+            snap = snaps.get(r.ticker, {}).get(m)
+            if not snap or r.ticker not in close.columns:
+                continue
+            px = close.at[day, r.ticker]
+            if pd.isna(px) or not snap.get("shares"):
+                continue
+            # put the filing's share count on today's split-adjusted basis
+            send = pd.Timestamp(snap.get("shares_end") or m)
+            fl = factor[r.ticker]
+            fpos = fl.index.searchsorted(send, side="right") - 1
+            f = float(fl.iloc[fpos]) if fpos >= 0 else float(fl.iloc[0])
+            key = f"{r.ticker}"
+            cache[key] = snap
+            table.append({"ticker": r.ticker, "name": r.ticker, "sector": r.sector, "industry": "", "cik": key})
+            prices[r.ticker] = px * f
+        if len(table) < 50:
+            continue
+        tdf = pd.DataFrame(table)
+        df = F.compute(tdf.assign(cik=range(len(tdf))), {"companies": {str(i): cache[t] for i, t in enumerate(tdf["ticker"])}}, prices)
+        keep = df[SCORES + ["Overall", "sector"] + list(METRICS)].copy()
+        keep["month"], keep["day"] = m, day
+        frames.append(keep.reset_index())
+    return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+
+
+def add_forward(long, adj, spy):
+    """Forward returns from the trading day after month-end, and the worst drop within 6 months."""
+    idx = adj.index
+    pos = {d: i for i, d in enumerate(idx)}
+    A = adj.ffill(limit=5)
+    for h_name, h in HORIZONS.items():
+        vals = []
+        for d, t in zip(long["day"], long["ticker"]):
+            i = pos[d] + 1
+            if i + h >= len(idx) or t not in A.columns:
+                vals.append(np.nan)
+                continue
+            a, b = A[t].iat[i], A[t].iat[i + h]
+            vals.append(b / a - 1 if a and not np.isnan(a) and not np.isnan(b) else np.nan)
+        long[f"fwd_{h_name}"] = vals
+    dd = []
+    for d, t in zip(long["day"], long["ticker"]):
+        i = pos[d] + 1
+        if i + 126 >= len(idx) or t not in A.columns:
+            dd.append(np.nan)
+            continue
+        seg = A[t].iloc[i:i + 127].values
+        dd.append(np.nanmin(seg) / seg[0] - 1 if seg[0] and not np.isnan(seg[0]) else np.nan)
+    long["mdd_6M"] = dd
+    return long
+
+
+# --------------------------------------------------------------------------
+# Evaluation
+# --------------------------------------------------------------------------
+def monthly_ic(long, col, ret="fwd_3M", higher=True):
+    s = long[[col, ret, "month"]].dropna()
+    if s.empty:
+        return pd.Series(dtype=float)
+    ic = s.groupby("month").apply(lambda g: g[col].rank().corr(g[ret].rank()) if len(g) > 20 else np.nan)
+    return ic if higher else -ic
+
+
+def quintile_stats(long, col):
+    s = long.dropna(subset=[col]).copy()
+    s["q"] = s.groupby("month")[col].transform(lambda x: pd.qcut(x.rank(method="first"), 5, labels=False) + 1)
+    out = {}
+    for h in HORIZONS:
+        r = f"fwd_{h}"
+        ex = s[r] - s.groupby("month")[r].transform("mean")
+        out[h] = ex.groupby(s["q"]).mean() * 100
+    crash = (s["mdd_6M"] <= -0.20).groupby(s["q"]).mean() * 100
+    top = s[s["q"] == 5]
+    ex3 = (top["fwd_3M"] - s.groupby("month")["fwd_3M"].transform("mean").loc[top.index])
+    yearly = ex3.groupby(pd.to_datetime(top["month"]).dt.year).mean()
+    yearly = yearly[top.groupby(pd.to_datetime(top["month"]).dt.year).size() >= 30]
+    return out, crash, yearly * 100
+
+
+def verdict(ic_mean, ic_t, top_ex, years_share):
+    if ic_mean > 0.02 and ic_t > 2 and top_ex > 0.5 and years_share >= 0.7:
+        return "Consistently picked better stocks"
+    if ic_mean < -0.02 and ic_t < -2 and top_ex < -0.5 and years_share <= 0.3:
+        return "Consistently picked worse stocks"
+    return "No reliable edge"
+
+
+def evaluate(long):
+    res, ics = {}, {}
+    for col in SCORES + ["Overall", "Calibrated"]:
+        if col not in long:
+            continue
+        ic = monthly_ic(long, col)
+        q, crash, yearly = quintile_stats(long, col)
+        ic_mean = float(ic.mean())
+        ic_t = float(ic.mean() / ic.std() * np.sqrt(ic.count())) if ic.std() else 0.0
+        yp = float((yearly > 0).mean()) if len(yearly) else np.nan
+        top_ex3 = float(q["3M"].get(5, np.nan))
+        res[col] = {
+            "ic": round(ic_mean, 4), "ic_t": round(ic_t, 2), "ic_pos": round(float((ic > 0).mean()) * 100, 1),
+            "top_ex": {h: round(float(q[h].get(5, np.nan)), 2) for h in HORIZONS},
+            "bot_ex": {h: round(float(q[h].get(1, np.nan)), 2) for h in HORIZONS},
+            "quintiles_3M": [round(float(q["3M"].get(i, np.nan)), 2) for i in range(1, 6)],
+            "crash_top": round(float(crash.get(5, np.nan)), 1), "crash_bot": round(float(crash.get(1, np.nan)), 1),
+            "years_positive": f"{int((yearly > 0).sum())} / {len(yearly)}",
+            "verdict": verdict(ic_mean, ic_t, top_ex3, yp if not np.isnan(yp) else 0),
+        }
+        ics[col] = ic
+    met = []
+    for m, hi in METRICS.items():
+        ic = monthly_ic(long, m, higher=hi)
+        if ic.count():
+            met.append({"Metric": m, "Better when": "higher" if hi else "lower", "Avg IC": ic.mean(),
+                        "IC t-stat": ic.mean() / ic.std() * np.sqrt(ic.count()) if ic.std() else 0,
+                        "% months IC > 0": (ic > 0).mean() * 100})
+    return res, pd.DataFrame(met).set_index("Metric").sort_values("Avg IC", ascending=False), ics
+
+
+def calibrate(long):
+    ins = long[long["month"] < SPLIT_DATE]
+    ics = {s: float(monthly_ic(ins, s).mean()) for s in SCORES}
+    pos = {s: max(v, 0.0) for s, v in ics.items()}
+    tot = sum(pos.values())
+    w = {s: (v / tot if tot > 0 else 0.25) for s, v in pos.items()}
+    sc = long[SCORES]
+    wv = pd.Series(w)
+    wsum = sc.notna().mul(wv, axis=1).sum(axis=1)
+    long["Calibrated"] = (sc.fillna(0).mul(wv, axis=1).sum(axis=1) / wsum.replace(0, np.nan)).where(sc.notna().sum(axis=1) >= 3)
+    ins, oos = long[long["month"] < SPLIT_DATE], long[long["month"] >= SPLIT_DATE]
+    oos_cal, oos_eq = float(monthly_ic(oos, "Calibrated").mean()), float(monthly_ic(oos, "Overall").mean())
+    ins_cal, ins_eq = float(monthly_ic(ins, "Calibrated").mean()), float(monthly_ic(ins, "Overall").mean())
+    return {"weights": {k: round(v, 3) for k, v in w.items()}, "in_sample_ic": {k: round(v, 4) for k, v in ics.items()},
+            "ic_in": {"calibrated": round(ins_cal, 4), "equal": round(ins_eq, 4)},
+            "ic_out": {"calibrated": round(oos_cal, 4), "equal": round(oos_eq, 4)},
+            "use": bool(oos_cal > oos_eq and oos_cal > 0)}
+
+
+def portfolio(long, adj, col, top=25):
+    """Equal-weight top-N by score, rebalanced each month, vs the equal-weight average member."""
+    idx = adj.index
+    pos = {d: i for i, d in enumerate(idx)}
+    days = sorted(long["day"].unique())
+    rows = []
+    for d0, d1 in zip(days[:-1], days[1:]):
+        g = long[long["day"] == d0].dropna(subset=[col])
+        if len(g) < 50:
+            continue
+        i0, i1 = pos[d0] + 1, pos[d1] + 1
+        if i1 >= len(idx):
+            break
+        r = (adj.iloc[i1] / adj.iloc[i0] - 1)
+        allr = r.reindex(g["ticker"]).dropna()
+        pick = r.reindex(g.nlargest(top, col)["ticker"]).dropna()
+        rows.append({"month": d1, "top": pick.mean(), "all": allr.mean()})
+    p = pd.DataFrame(rows).set_index("month")
+
+    def stats(x):
+        eq = (1 + x).cumprod()
+        yrs = len(x) / 12
+        return {"CAGR %": round((eq.iloc[-1] ** (1 / yrs) - 1) * 100, 2), "Volatility %": round(x.std() * np.sqrt(12) * 100, 2),
+                "Sharpe (no cash)": round(x.mean() / x.std() * np.sqrt(12), 2) if x.std() else None,
+                "Max Drawdown %": round((eq / eq.cummax() - 1).min() * 100, 1)}
+    out = {"top": stats(p["top"]), "all": stats(p["all"]),
+           "beat_months": round(float((p["top"] > p["all"]).mean()) * 100, 1),
+           "dates": [d.strftime("%Y-%m") for d in p.index],
+           "curve_top": [round(v, 4) for v in (1 + p["top"]).cumprod()],
+           "curve_all": [round(v, 4) for v in (1 + p["all"]).cumprod()]}
+    return out
+
+
+# --------------------------------------------------------------------------
+def write_outputs(res, metrics, cal, port, port_cal, period, xlsx="fundamentals_backtest_results.xlsx", js="fundamentals_backtest.json"):
+    rows = []
+    for k, v in res.items():
+        rows.append({"Score": k, "Verdict": v["verdict"], "Avg IC (3M)": v["ic"], "IC t-stat": v["ic_t"], "% months IC > 0": v["ic_pos"],
+                     **{f"Top 20% vs avg {h} %": v["top_ex"][h] for h in HORIZONS},
+                     **{f"Bottom 20% vs avg {h} %": v["bot_ex"][h] for h in HORIZONS},
+                     "Top 20% years positive (3M)": v["years_positive"],
+                     "Top 20% fell 20%+ (6M) %": v["crash_top"], "Bottom 20% fell 20%+ (6M) %": v["crash_bot"]})
+    summary = pd.DataFrame(rows).set_index("Score")
+    quint = pd.DataFrame({k: v["quintiles_3M"] for k, v in res.items()}, index=[f"Q{i} (worst→best)" if i == 1 else f"Q{i}" for i in range(1, 6)]).T
+    calib = pd.DataFrame({"In-sample IC (2012-2018)": cal["in_sample_ic"], "Calibrated weight": cal["weights"]})
+    calib.loc["Overall IC: in-sample (equal / calibrated)"] = [cal["ic_in"]["equal"], cal["ic_in"]["calibrated"]]
+    calib.loc["Overall IC: out-of-sample 2019+ (equal / calibrated)"] = [cal["ic_out"]["equal"], cal["ic_out"]["calibrated"]]
+    port_df = pd.DataFrame({"Top 25 by Overall": port["top"], "Top 25 by Calibrated": port_cal["top"], "Average member": port["all"]}).T
+    notes = pd.DataFrame([
+        ("Avg IC", "Rank correlation between the score and the next 3-month return, averaged over months. 0 = no link; 0.03-0.05 is a useful factor in practice."),
+        ("IC t-stat", "How reliably the IC differs from zero. Above about 2 is unlikely to be luck."),
+        ("Top 20% vs avg", "How much the top fifth of stocks by the score beat (or lagged) the average member over the horizon."),
+        ("Quintiles", "Average 3-month excess return for each fifth, worst score (Q1) to best (Q5). A real factor rises steadily from Q1 to Q5."),
+        ("Calibration", f"Weights are set from in-sample months (before {SPLIT_DATE}) only, then tested on later months. The dashboard uses them only if they beat equal weights out-of-sample."),
+        ("Point-in-time", "Each month uses only filings already filed with the SEC by that month-end, and only stocks in the S&P 500 that month."),
+        ("Caveats", "Companies with no price data (mostly acquired or bankrupt) are missing. Sectors for former members come from SEC industry codes. No costs or taxes. Not investment advice."),
+    ], columns=["Item", "Explanation"])
+    with pd.ExcelWriter(xlsx, engine="openpyxl") as xw:
+        summary.to_excel(xw, sheet_name="Scores")
+        quint.to_excel(xw, sheet_name="Quintiles (3M excess %)")
+        metrics.round(4).to_excel(xw, sheet_name="Each metric")
+        calib.to_excel(xw, sheet_name="Calibration")
+        port_df.to_excel(xw, sheet_name="Top 25 portfolio")
+        notes.to_excel(xw, sheet_name="Notes", index=False)
+        for ws in xw.book.worksheets:
+            ws.column_dimensions["A"].width = 44
+            for col in "BCDEFGHIJKLMNOP":
+                ws.column_dimensions[col].width = 16
+    out = {"period": period, "split": SPLIT_DATE, "scores": res, "calibration": cal,
+           "portfolio": port, "portfolio_calibrated": {k: port_cal[k] for k in ("top", "beat_months")},
+           "metrics": {m: {"ic": round(float(r["Avg IC"]), 4), "t": round(float(r["IC t-stat"]), 2)} for m, r in metrics.iterrows()}}
+    with open(js, "w") as fh:
+        json.dump(out, fh)
+    return summary
+
+
+def month_list(close):
+    return [d.strftime("%Y-%m-%d") for d in pd.date_range(FIRST_MONTH, close.index[-1], freq="ME")]
+
+
+def run(uni, membership, snaps, adj, close, splits, spy):
+    """snaps: {ticker: {month-end: point-in-time fundamentals}} (see company_snapshots)."""
+    months = month_list(close)
+    members = TB.membership_mask(membership, close.index, close.columns)
+    factor = pd.DataFrame({t: split_factor_after(splits[t]) for t in close.columns})
+    long = score_months(uni[uni["ticker"].isin(close.columns)], snaps, members, close, factor, months)
+    long = add_forward(long, adj, spy)
+    cal = calibrate(long)
+    res, metrics, _ = evaluate(long)
+    port = portfolio(long, adj, "Overall")
+    port_cal = portfolio(long, adj, "Calibrated")
+    period = f"{long['month'].min()} to {long['month'].max()}"
+    summary = write_outputs(res, metrics, cal, port, port_cal, period)
+    return long, summary, cal, port
+
+
+def main():
+    argparse.ArgumentParser(description="Backtest the fundamental scores").parse_args()
+    contact = os.environ.get("SEC_CONTACT", "").strip()
+    if "@" not in contact:
+        print("Set your contact email first (the SEC requires it). In Jupyter:  %env SEC_CONTACT=you@example.com")
+        return
+    s = sec_session(contact)
+    print("Building the point-in-time S&P 500 universe...")
+    uni, membership = build_universe(s)
+    print(f"Downloading prices for {len(uni)} tickers since {START_PRICES}...")
+    adj, close, splits, spy = download_prices(uni["ticker"])
+    uni = uni[uni["ticker"].isin(close.columns)]
+    months = month_list(close)
+    tick_by_cik = uni.groupby("cik")["ticker"].apply(list).to_dict()
+    print(f"Downloading full SEC filing history for {len(tick_by_cik)} companies (this is the slow part)...")
+    snaps = {}
+    for i, (cik, ticks) in enumerate(tick_by_cik.items(), 1):
+        try:
+            fx = F.fetch_facts(cik, s)
+            if fx:
+                sn = company_snapshots(fx, months)      # keep only the monthly snapshots, drop the raw filing data
+                for t in ticks:
+                    snaps[t] = sn
+            del fx
+        except Exception:  # noqa: BLE001
+            pass
+        if i % 50 == 0:
+            print(f"  {i} / {len(tick_by_cik)}")
+        time.sleep(0.12)
+    print(f"Got filing history for {len(snaps)} tickers. Scoring every month...")
+    long, summary, cal, port = run(uni, membership, snaps, adj, close, splits, spy)
+    pd.set_option("display.width", 200)
+    print("\nScores (top 20% vs average member, 3 months):\n")
+    print(summary[["Verdict", "Avg IC (3M)", "IC t-stat", "Top 20% vs avg 3M %", "Top 20% years positive (3M)",
+                   "Top 20% fell 20%+ (6M) %", "Bottom 20% fell 20%+ (6M) %"]].to_string())
+    print(f"\nCalibrated weights (from 2012-2018): {cal['weights']}")
+    print(f"Out-of-sample IC 2019+: equal {cal['ic_out']['equal']}, calibrated {cal['ic_out']['calibrated']} -> "
+          f"{'USING calibrated weights' if cal['use'] else 'keeping equal weights'}")
+    print(f"\nTop 25 by Overall: {port['top']}  |  Average member: {port['all']}")
+    print("\nSaved: fundamentals_backtest_results.xlsx and fundamentals_backtest.json")
+
+
+if __name__ == "__main__":
+    main()
