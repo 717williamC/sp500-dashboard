@@ -53,7 +53,7 @@ def get_sp500_constituents() -> pd.DataFrame:
     return tbl[["Ticker", "Name", "Sector"]].set_index("Ticker")
 
 
-def download_prices(tickers, period="2y"):
+def download_prices(tickers, period="4y"):
     """Return (close, high, low, volume) DataFrames: rows = dates, columns = tickers."""
     import yfinance as yf
 
@@ -123,7 +123,77 @@ def weekly_trend(close, rising_days=20):
     return ma10, ma30, up10, up30, dn30
 
 
-def compute_signals(close, high, low, vol, cross_days=5, ma_cross_days=10, high_low_days=5, top=25):
+def factor_returns(start="2005-01-01"):
+    """Monthly factor returns from ETFs (always current on Yahoo):
+    MKT = SPY - T-bill, SMB = IWM - SPY (small minus large), HML = IWD - IWF (value minus growth).
+    RF = 13-week T-bill yield (^IRX) at the previous month-end, as a monthly rate."""
+    import yfinance as yf
+    data = yf.download(["SPY", "IWM", "IWD", "IWF", "^IRX"], start=start, interval="1d",
+                       auto_adjust=True, progress=False, threads=True, group_by="column")
+    c = data["Close"].ffill()
+    m = c.groupby(c.index.to_period("M")).last()
+    ret = m[["SPY", "IWM", "IWD", "IWF"]].pct_change()
+    rf = (m["^IRX"] / 100 / 12).shift(1)
+    f = pd.DataFrame({"MKT": ret["SPY"] - rf, "SMB": ret["IWM"] - ret["SPY"], "HML": ret["IWD"] - ret["IWF"], "RF": rf})
+    return f.dropna()
+
+
+def monthly_returns(close, drop_partial=False):
+    """Month-end to month-end returns, indexed by month (Period). Optionally drop an unfinished current month."""
+    c = close.ffill(limit=5)
+    m = c.groupby(c.index.to_period("M")).last()
+    if drop_partial and len(m) and c.index[-1].to_period("M") == m.index[-1]:
+        nxt = c.index[-1] + pd.offsets.BDay(1)
+        if nxt.to_period("M") == m.index[-1]:          # the month isn't over yet
+            m = m.iloc[:-1]
+    return m.pct_change()
+
+
+def residual_momentum(mret, factors, kind="ff3", window=36):
+    """Residual momentum (Blitz, Huij & Van Vliet 2011), one value per stock per formation month m:
+    regress each stock's excess return on the factors over the 36 months ending at m-1,
+    take the residuals for months m-11 .. m-1 (t-12 .. t-2, skipping the latest month),
+    RM = sum of those 11 residuals / their standard deviation.
+    kind = "ff3" (MKT, SMB, HML) or "mkt" (market only). Returns DataFrame (formation month x stock)."""
+    cols = ["MKT", "SMB", "HML"] if kind == "ff3" else ["MKT"]
+    f = factors.reindex(mret.index)
+    ex = mret.sub(f["RF"], axis=0)
+    months = list(mret.index)
+    out = {}
+    for i in range(window, len(months)):
+        win = slice(i - window, i)                       # months m-36 .. m-1
+        X = f[cols].iloc[win]
+        if X.isna().any().any():
+            continue
+        Y = ex.iloc[win]
+        ok = Y.notna().all()
+        if not ok.any():
+            continue
+        Xm = np.column_stack([np.ones(len(X)), X.values])
+        Ym = Y.loc[:, ok].values
+        beta, *_ = np.linalg.lstsq(Xm, Ym, rcond=None)
+        resid = Ym - Xm @ beta
+        r11 = resid[-11:]                                # months m-11 .. m-1
+        sd = r11.std(axis=0, ddof=1)
+        with np.errstate(invalid="ignore", divide="ignore"):
+            rm = np.where(sd > 0, r11.sum(axis=0) / sd, np.nan)
+        out[months[i]] = pd.Series(rm, index=Y.columns[ok])
+    return pd.DataFrame(out).T.reindex(columns=mret.columns)
+
+
+def residual_momentum_daily(close, factors, kind="ff3"):
+    """Residual momentum as a daily series: the value formed at each month-end applies from that
+    month-end's close until the next month-end (no look-ahead)."""
+    mret = monthly_returns(close)
+    rm = residual_momentum(mret, factors, kind)
+    if rm.empty:
+        return pd.DataFrame(np.nan, index=close.index, columns=close.columns)
+    last_day = close.groupby(close.index.to_period("M")).apply(lambda x: x.index[-1])
+    rm.index = [last_day[p] for p in rm.index]
+    return rm.reindex(close.index).ffill()
+
+
+def compute_signals(close, high, low, vol, cross_days=5, ma_cross_days=10, high_low_days=5, top=25, factors=None):
     close, high, low = close.ffill(), high.ffill(), low.ffill()
     vol = vol.fillna(0)
     rel_vol = vol / vol.rolling(50).mean()
@@ -211,6 +281,17 @@ def compute_signals(close, high, low, vol, cross_days=5, ma_cross_days=10, high_
     mps_raw = out["MPS"].rank(ascending=False, method="first") <= top
     mps_guard = out["MPS"].where(in_trend).rank(ascending=False, method="first") <= top
 
+    # Residual momentum (same definition as sp500_backtest.py), formed at the last completed month-end
+    out["Resid Mom"], out["Resid Mom (mkt)"] = np.nan, np.nan
+    if factors is not None:
+        mret = monthly_returns(close, drop_partial=True)
+        for col, kind in (("Resid Mom", "ff3"), ("Resid Mom (mkt)", "mkt")):
+            rm = residual_momentum(mret, factors, kind)
+            if not rm.empty:
+                out[col] = rm.iloc[-1].reindex(out.index)
+    out["Resid Pctile"] = out["Resid Mom"].rank(pct=True) * 100
+    out["Resid Pctile (mkt)"] = out["Resid Mom (mkt)"].rank(pct=True) * 100
+
     # Not enough history for the 200 SMA -> don't let NaN comparisons count as False signals
     short_hist = out["200 SMA"].isna()
     for col in ["50 > 200 SMA", "Above 200 SMA", "Bull MA Stack", "Bear MA Stack"]:
@@ -222,6 +303,9 @@ def compute_signals(close, high, low, vol, cross_days=5, ma_cross_days=10, high_
         "Momentum Pullback (raw)": mps_raw,
         "12-1 Momentum (top 20%)": out["Mom Pctile"] >= 80,
         "12-1 Momentum (bottom 20%)": out["Mom Pctile"] <= 20,
+        "Residual Momentum (top 20%)": out["Resid Pctile"] >= 80,
+        "Residual Momentum (bottom 20%)": out["Resid Pctile"] <= 20,
+        "Residual Momentum, market-only (top 20%)": out["Resid Pctile (mkt)"] >= 80,
         "8-21 Bull Cross": out["Days Since 8/21 Bull Cross"] < cross_days,
         "8-21 Bear Cross": out["Days Since 8/21 Bear Cross"] < cross_days,
         "8-21 Bull Cross + Above 200": (out["Days Since 8/21 Bull Cross"] < cross_days) & (out["Above 200 SMA"] == True),
@@ -377,6 +461,9 @@ SCREEN_INFO = {
     "Momentum Pullback (raw)": ("Top {top} by the same formula with no trend filter. Can include stocks that broke down last month.", False, "Momentum Pullback: Top 25"),
     "12-1 Momentum (top 20%)": ("Classic Jegadeesh-Titman momentum: return from 12 months ago to 1 month ago, top fifth of the S&P 500. Skips the last month to avoid short-term reversal.", False, "State: Top 20% Momentum"),
     "12-1 Momentum (bottom 20%)": ("The weakest fifth of the S&P 500 by 12-1 momentum. In the backtest, these crashed more often than average.", True, "State: Bottom 20% Momentum"),
+    "Residual Momentum (top 20%)": ("Top fifth by residual momentum: stock-specific strength over months t-12 to t-2 after removing market, size and value effects, scaled by its consistency.", False, "State: Top 20% Residual Momentum"),
+    "Residual Momentum (bottom 20%)": ("Bottom fifth by residual momentum: the weakest stock-specific performance after removing market, size and value effects.", True, "State: Bottom 20% Residual Momentum"),
+    "Residual Momentum, market-only (top 20%)": ("Top fifth by the simplified version: stock-specific strength after removing only the market's effect (beta).", False, "State: Top 20% Residual Momentum (market-only)"),
     "8-21 Bull Cross": ("8-day EMA crossed above the 21-day EMA in the last {cd} trading days.", False, "8-21 Bull Cross"),
     "8-21 Bull Cross + Above 200": ("Fresh 8/21 bullish cross while the stock is above its 200-day.", False, "8-21 Bull Cross + Above 200"),
     "8-21 Bear Cross": ("8-day EMA crossed below the 21-day EMA in the last {cd} trading days.", True, "8-21 Bear Cross"),
@@ -437,7 +524,7 @@ def write_dashboard(results, screens, path, asof, args, backtest=None, close=Non
             "a200": flag(r["Above 200 SMA"]), "a50": flag(r["Above 50 SMA"]),
             "stg": r["Stage"] if isinstance(r["Stage"], str) else None,
             "sc": _num(r["Buy Score"], 0), "mp": _num(r["Mom Pctile"], 0), "pp": _num(r["Pullback Pctile"], 0),
-            "mps": _num(r["MPS"], 1),
+            "mps": _num(r["MPS"], 1), "rm": _num(r["Resid Mom"], 2),
             "mom": _num(r["12-1 Mom %"], 1), "r3": _num(r["3M Return %"], 1),
             "px": sp[0], "ma": sp[1],
         })
@@ -842,7 +929,7 @@ const SCREENS = [{name:"All Stocks", desc:"Every stock in the universe.", bear:f
 let cur = 1, sortKey = "off", sortDir = -1;
 const COLS = [
   {k:"t", h:"Ticker", l:1}, {k:"px", h:"6 months", l:1}, {k:"n", h:"Name", l:1}, {k:"s", h:"Sector", l:1},
-  {k:"c", h:"Close"}, {k:"chg", h:"Day %"}, {k:"off", h:"Off 52W High"}, {k:"rsi", h:"RSI"}, {k:"sc", h:"Buy Score"}, {k:"mps", h:"Mom. Pullback"}, {k:"mom", h:"12–1 Mom."},
+  {k:"c", h:"Close"}, {k:"chg", h:"Day %"}, {k:"off", h:"Off 52W High"}, {k:"rsi", h:"RSI"}, {k:"sc", h:"Buy Score"}, {k:"mps", h:"Mom. Pullback"}, {k:"mom", h:"12–1 Mom."}, {k:"rm", h:"Resid. Mom."},
   {k:"ed", h:"8 / 21"}, {k:"md", h:"50 / 200"}, {k:"stg", h:"30-week"}, {k:"a200", h:"vs 200-day"},
 ];
 const crossPill = (st, d) => st==null ? `<span class="pill n">n/a</span>` : `<span class="pill ${st?"u":"d"}">${st?"Bull":"Bear"}${d!=null?` ${fmt(d,0)}d`:""}</span>`;
@@ -856,6 +943,7 @@ function cell(r, k){
     case "chg": return `<td class="num ${r.chg>0?"good":r.chg<0?"bad":""}">${sgn(r.chg,2)}</td>`;
     case "off": return `<td class="num">${r.off==null?"—":fmt(r.off,1)+"%"}</td>`;
     case "rsi": return `<td class="num">${fmt(r.rsi,0)}</td>`;
+    case "rm": return `<td class="num ${r.rm>0?"good":r.rm<0?"bad":""}">${r.rm==null?`<span class="meh">—</span>`:(r.rm>0?"+":"")+fmt(r.rm,2)}</td>`;
     case "mom": return `<td class="num ${r.mom>0?"good":r.mom<0?"bad":""}">${r.mom==null?`<span class="meh">—</span>`:(r.mom>0?"+":"")+fmt(r.mom,0)+"%"}</td>`;
     case "mps": return `<td class="num">${r.mps==null?`<span class="meh">—</span>`:(r.mps>0?"+":"")+fmt(r.mps,1)}</td>`;
     case "sc": return `<td class="num">${r.sc==null?`<span class="meh">—</span>`:fmt(r.sc,0)}</td>`;
@@ -1026,6 +1114,23 @@ const GUIDE = [
    example:"A stock that went from $100 to $70 between 12 months ago and 1 month ago has 12-1 momentum of −30% and likely lands here.",
    use:"A risk screen. Check its crash risk below before owning names here."},
  ]},
+ {group:"Momentum, adjusted for market moves", note:"Residual momentum (Blitz, Huij & Van Vliet, 2011): momentum that's left after removing what the market and common factors explain.", items:[
+  {name:"Residual Momentum (top 20%)", kind:"Trend state",
+   what:"Stocks whose strength over the past year came from the company itself, not just from riding the market or a size/value trend.",
+   rule:"Each month, regress the stock's monthly excess return on market, size (IWM − SPY) and value (IWD − IWF) over the past 36 months. Residual momentum = sum of the leftover returns for months t−12 to t−2 ÷ their standard deviation. Top fifth of the S&P 500.",
+   example:"Market +20% for the year. Stock A: +40% with beta 2.0, so 2.0 × 20% = 40% is fully explained by the market: residual ≈ 0%. Stock B: +25% with beta 0.7, expected 14%: residual ≈ +11%. B ranks higher here even though A's raw return was bigger.",
+   use:"Compare with 12-1 Momentum: in the research, residual momentum earned similar returns with about half the volatility and smaller momentum crashes."},
+  {name:"Residual Momentum, market-only (top 20%)", kind:"Trend state",
+   what:"The simplified version: removes only the market's effect (beta), not size or value.",
+   rule:"Same as above, but the regression uses the market factor alone. Top fifth of the S&P 500.",
+   example:"Uses exactly the Stock A / Stock B arithmetic above: return minus beta × market return.",
+   use:"Shows how much of the benefit comes from removing beta alone vs. also removing size and value effects."},
+  {name:"Residual Momentum (bottom 20%)", kind:"Risk", bear:true,
+   what:"Stocks with the weakest company-specific performance over the past year, after market, size and value effects are removed.",
+   rule:"Bottom fifth of the S&P 500 by 3-factor residual momentum.",
+   example:"A stock that fell 5% while its beta and factor exposures predicted a 15% gain has a strongly negative residual.",
+   use:"A risk screen: underperformance that the market doesn't explain. Check its crash risk below."},
+ ]},
  {group:"Short-term trend (weeks)", note:"Built from the 8-day and 21-day exponential moving averages (EMAs), which react quickly to recent prices.", items:[
   {name:"8-21 Bull Cross", kind:"Event",
    what:"Short-term momentum just turned up: recent prices are now rising faster than the past month's average.",
@@ -1129,6 +1234,7 @@ const COLUMNS = [
   ["Buy Score", "0–100 score for Buy Candidates (momentum + pullback). A dash means the stock isn't in an uptrend, so it doesn't qualify."],
   ["Mom. Pullback", "Your formula: 12-month return − 3-month return − 3 × 1-month return, in percentage points. Higher = strong year, recent dip."],
   ["12–1 Mom.", "Return from 12 months ago to 1 month ago (classic momentum)."],
+  ["Resid. Mom.", "Residual momentum (3-factor): stock-specific performance over months t-12 to t-2 after removing market, size and value effects, divided by its volatility. About +2 or higher is strong and steady; below −2 is persistently weak."],
   ["8 / 21", "Short-term trend: Bull if the 8-day EMA is above the 21-day, Bear if below. '3d' = days since it last flipped."],
   ["50 / 200", "Long-term trend: Bull if the 50-day is above the 200-day, Bear if below, with days since the last cross."],
   ["30-week", "Weinstein stage: Stage 2 (above a rising 30-week), Stage 4 (below a falling one), or Flat."],
@@ -1247,9 +1353,14 @@ def main():
     close, high, low, vol = download_prices(meta.index)
     if close.empty:
         sys.exit("No price data downloaded.")
+    factors = None
+    try:
+        factors = factor_returns()
+    except Exception as e:  # noqa: BLE001
+        print(f"  Factor data unavailable ({e}); residual momentum skipped today.")
 
     results, screens = compute_signals(close, high, low, vol, a.cross_days, a.ma_cross_days,
-                                       a.high_low_days, a.top)
+                                       a.high_low_days, a.top, factors)
     results = meta.join(results, how="inner")
     screens = {k: v.reindex(results.index) for k, v in screens.items()}
 
