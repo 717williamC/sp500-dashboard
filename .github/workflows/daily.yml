@@ -5,7 +5,7 @@ on:
     - cron: "30 22 * * 1-5"   # weekdays 5:30 pm Eastern in winter (6:30 pm in summer)
   workflow_dispatch:          # adds a "Run workflow" button to update on demand
   workflow_run:               # also refresh right after the monthly backtests or weekly fundamentals finish
-    workflows: ["Monthly backtests", "Weekly fundamentals"]
+    workflows: ["Monthly backtests", "Weekly fundamentals", "Fundamentals backtest"]
     types: [completed]
 
 permissions:
