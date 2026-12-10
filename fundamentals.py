@@ -279,6 +279,9 @@ def _share_change(dil):
 
 
 EQUAL_WEIGHTS = {"Value": 0.25, "Quality": 0.25, "Strength": 0.25, "Growth": 0.25}
+# Metrics that don't apply to banks, insurers and other Financials (excluded for them, not treated as missing)
+NOT_FOR_FINANCIALS = {"ps", "ebitda_ev", "fcf_yield", "op_m", "gross_m", "roic", "cash_conv", "margin_stab",
+                      "int_cov", "netdebt_ebitda", "cur_ratio"}
 MIN_OOS_IC = 0.02        # a calibrated weighting must show at least this rank correlation on unseen data...
 MIN_OOS_GAIN = 0.01      # ...and beat equal weights by at least this much, or it's treated as noise
 
@@ -364,10 +367,18 @@ def compute(table, cache, prices, weights=None):
         "Strength": [("int_cov", True), ("netdebt_ebitda", False), ("cur_ratio", True), ("debt_eq", False)],
         "Growth": [("rev_g1", True), ("rev_g3", True), ("eps_g1", True), ("eps_g3", True)],
     }
+    need = np.where(df["fin"], 1, 2)                # minimum metrics actually reported to get a score
     for score, cols in parts.items():
         ranks = pd.concat([pct(c, h) for c, h in cols], axis=1)
-        need = np.where(df["fin"], 1, 2)            # Financials have fewer metrics that apply
-        df[score] = ranks.mean(axis=1).where(ranks.notna().sum(axis=1) >= need)
+        ranks.columns = [c for c, _ in cols]
+        # Which metrics apply to each company: banks/insurers skip the industrial-company metrics.
+        applies = pd.DataFrame({c: ~df["fin"] if c in NOT_FOR_FINANCIALS else True for c, _ in cols}, index=df.index)
+        have = ranks.notna() & applies
+        # A metric that applies but wasn't reported counts as average (50th percentile), not skipped,
+        # so a company can't score high just because its weak numbers are missing.
+        filled = ranks.where(have, 50.0).where(applies)
+        df[score] = filled.mean(axis=1).where(have.sum(axis=1) >= need)
+        df[score + "_cov"] = [f"{h} of {a}" for h, a in zip(have.sum(axis=1), applies.sum(axis=1))]
     w = pd.Series(weights or EQUAL_WEIGHTS).reindex(list(parts)).fillna(0)
     sc = df[list(parts)]
     wsum = sc.notna().mul(w, axis=1).sum(axis=1)
@@ -427,7 +438,8 @@ def build_page(df, asof, fetched, path=OUT_HTML, backtest=None, weights_used=Non
     cols = ["name", "sector", "industry", "price", "mcap", "fin", "period", "pe", "pb", "ps", "ev_ebitda", "fcf_yield",
             "gross_m", "op_m", "net_m", "roe", "roic", "cash_conv", "int_cov", "netdebt_ebitda", "cur_ratio",
             "debt_eq", "rev_g1", "rev_g3", "eps_g1", "eps_g3", "op_m_chg", "share_chg3",
-            "Value", "Quality", "Strength", "Growth", "Overall", "rank", "sector_rank"]
+            "Value", "Quality", "Strength", "Growth", "Overall", "rank", "sector_rank",
+            "Value_cov", "Quality_cov", "Strength_cov", "Growth_cov"]
     rows = []
     for t, r in df.iterrows():
         d = {"t": t, **{c: _clean(r[c]) for c in cols}, "flags": list(r["flags"])}
@@ -583,6 +595,7 @@ tr:last-child td{border-bottom:none}
 .scores .sc{font-size:16px;padding:2px 8px}
 .scores .k{font-size:11px;color:var(--muted)}
 .scores .v{font-size:20px;font-weight:700}
+.scores .cov{font-size:11px;color:var(--faint);margin-top:2px}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 12px;margin-bottom:14px}
 .kv{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}
 .kv span:first-child{color:var(--muted)}
@@ -880,7 +893,8 @@ function openDetail(t){
     <div class="dhead"><div><div class="sub" style="margin:0">${esc(r.sector)} · ${esc(r.industry||"")}</div><h2>${esc(r.name)} <span class="tk">${esc(r.t)}</span></h2>
       <div class="sub">${F.usd(r.price)} · market cap ${F.big(r.mcap)} · overall rank ${r.rank==null?"—":"#"+Math.round(r.rank)} of ${rows.length}, #${r.sector_rank==null?"—":Math.round(r.sector_rank)} in sector</div></div>
       <button class="close" id="close" aria-label="Close">✕</button></div>
-    <div class="scores">${["Overall","Value","Quality","Strength","Growth"].map(k => `<div><div class="k">${k}</div><div class="v">${chip(r[k])}</div></div>`).join("")}</div>
+    <div class="scores">${["Overall","Value","Quality","Strength","Growth"].map(k => `<div><div class="k">${k}</div><div class="v">${chip(r[k])}</div>${r[k+"_cov"] ? `<div class="cov">${esc(r[k+"_cov"])} metrics</div>` : ""}</div>`).join("")}</div>
+    <div class="foot" style="margin:-6px 0 12px">Metrics a company doesn't report count as average for its sector, so missing data can't inflate a score.</div>
     ${r.flags.length ? `<div class="mb">${r.flags.map(f => `<span class="pill">${esc(f)}</span>`).join("")}</div>` : ""}
     ${revChart(r)}
     <div class="grid2">
