@@ -92,6 +92,10 @@ SIGNAL_META = {
     "Momentum Pullback: Top 25 in Uptrend": ("Score", "bull"),
     "State: Top 20% Momentum Pullback": ("State", "bull"),
     "State: Bottom 20% Momentum Pullback": ("State", "bear"),
+    "Residual Momentum: Top 25": ("Score", "bull"),
+    "State: Top 20% Residual Momentum": ("State", "bull"),
+    "State: Bottom 20% Residual Momentum": ("State", "bear"),
+    "State: Top 20% Residual Momentum (market-only)": ("State", "bull"),
 }
 
 
@@ -223,7 +227,77 @@ def momentum_pullback(close):
     return r12 - r3 - 3 * r1
 
 
-def build_signals(close, high, low, vol, universe=None):
+def factor_returns(start="2005-01-01"):
+    """Monthly factor returns from ETFs (always current on Yahoo):
+    MKT = SPY - T-bill, SMB = IWM - SPY (small minus large), HML = IWD - IWF (value minus growth).
+    RF = 13-week T-bill yield (^IRX) at the previous month-end, as a monthly rate."""
+    import yfinance as yf
+    data = yf.download(["SPY", "IWM", "IWD", "IWF", "^IRX"], start=start, interval="1d",
+                       auto_adjust=True, progress=False, threads=True, group_by="column")
+    c = data["Close"].ffill()
+    m = c.groupby(c.index.to_period("M")).last()
+    ret = m[["SPY", "IWM", "IWD", "IWF"]].pct_change()
+    rf = (m["^IRX"] / 100 / 12).shift(1)
+    f = pd.DataFrame({"MKT": ret["SPY"] - rf, "SMB": ret["IWM"] - ret["SPY"], "HML": ret["IWD"] - ret["IWF"], "RF": rf})
+    return f.dropna()
+
+
+def monthly_returns(close, drop_partial=False):
+    """Month-end to month-end returns, indexed by month (Period). Optionally drop an unfinished current month."""
+    c = close.ffill(limit=5)
+    m = c.groupby(c.index.to_period("M")).last()
+    if drop_partial and len(m) and c.index[-1].to_period("M") == m.index[-1]:
+        nxt = c.index[-1] + pd.offsets.BDay(1)
+        if nxt.to_period("M") == m.index[-1]:          # the month isn't over yet
+            m = m.iloc[:-1]
+    return m.pct_change()
+
+
+def residual_momentum(mret, factors, kind="ff3", window=36):
+    """Residual momentum (Blitz, Huij & Van Vliet 2011), one value per stock per formation month m:
+    regress each stock's excess return on the factors over the 36 months ending at m-1,
+    take the residuals for months m-11 .. m-1 (t-12 .. t-2, skipping the latest month),
+    RM = sum of those 11 residuals / their standard deviation.
+    kind = "ff3" (MKT, SMB, HML) or "mkt" (market only). Returns DataFrame (formation month x stock)."""
+    cols = ["MKT", "SMB", "HML"] if kind == "ff3" else ["MKT"]
+    f = factors.reindex(mret.index)
+    ex = mret.sub(f["RF"], axis=0)
+    months = list(mret.index)
+    out = {}
+    for i in range(window, len(months)):
+        win = slice(i - window, i)                       # months m-36 .. m-1
+        X = f[cols].iloc[win]
+        if X.isna().any().any():
+            continue
+        Y = ex.iloc[win]
+        ok = Y.notna().all()
+        if not ok.any():
+            continue
+        Xm = np.column_stack([np.ones(len(X)), X.values])
+        Ym = Y.loc[:, ok].values
+        beta, *_ = np.linalg.lstsq(Xm, Ym, rcond=None)
+        resid = Ym - Xm @ beta
+        r11 = resid[-11:]                                # months m-11 .. m-1
+        sd = r11.std(axis=0, ddof=1)
+        with np.errstate(invalid="ignore", divide="ignore"):
+            rm = np.where(sd > 0, r11.sum(axis=0) / sd, np.nan)
+        out[months[i]] = pd.Series(rm, index=Y.columns[ok])
+    return pd.DataFrame(out).T.reindex(columns=mret.columns)
+
+
+def residual_momentum_daily(close, factors, kind="ff3"):
+    """Residual momentum as a daily series: the value formed at each month-end applies from that
+    month-end's close until the next month-end (no look-ahead)."""
+    mret = monthly_returns(close)
+    rm = residual_momentum(mret, factors, kind)
+    if rm.empty:
+        return pd.DataFrame(np.nan, index=close.index, columns=close.columns)
+    last_day = close.groupby(close.index.to_period("M")).apply(lambda x: x.index[-1])
+    rm.index = [last_day[p] for p in rm.index]
+    return rm.reindex(close.index).ffill()
+
+
+def build_signals(close, high, low, vol, universe=None, factors=None):
     ema8 = close.ewm(span=8, adjust=False).mean()
     ema21 = close.ewm(span=21, adjust=False).mean()
     sma50 = close.rolling(50).mean()
@@ -258,6 +332,20 @@ def build_signals(close, high, low, vol, universe=None):
     mps_top = mps.rank(axis=1, ascending=False, method="first") <= 25
     mps_top_guard = mps.where(guard).rank(axis=1, ascending=False, method="first") <= 25
     mps_pct = mps.rank(axis=1, pct=True)
+    # Residual momentum (Blitz, Huij & Van Vliet): 3-factor and market-only versions
+    resid = {}
+    if factors is not None:
+        rm3 = residual_momentum_daily(close, factors, "ff3")
+        rm1 = residual_momentum_daily(close, factors, "mkt")
+        if universe is not None:
+            rm3, rm1 = rm3.where(universe), rm1.where(universe)
+        p3, p1 = rm3.rank(axis=1, pct=True), rm1.rank(axis=1, pct=True)
+        resid = {
+            "Residual Momentum: Top 25": rm3.rank(axis=1, ascending=False, method="first") <= 25,
+            "State: Top 20% Residual Momentum": p3 >= 0.8,
+            "State: Bottom 20% Residual Momentum": p3 <= 0.2,
+            "State: Top 20% Residual Momentum (market-only)": p1 >= 0.8,
+        }
 
     valid = sma200.notna() & hi52.notna() & close.notna()   # same warm-up for every signal
     sig = {
@@ -297,6 +385,7 @@ def build_signals(close, high, low, vol, universe=None):
         "Buy Score: 70+": score >= 70,
         "Momentum Pullback: Top 25": mps_top,
         "Momentum Pullback: Top 25 in Uptrend": mps_top_guard,
+        **resid,
         "State: Top 20% Momentum Pullback": mps_pct >= 0.8,
         "State: Bottom 20% Momentum Pullback": mps_pct <= 0.2,
     }
@@ -306,11 +395,11 @@ def build_signals(close, high, low, vol, universe=None):
 # --------------------------------------------------------------------------
 # Backtest
 # --------------------------------------------------------------------------
-def prepare(close, high, low, vol, spy, rank_universe=None):
+def prepare(close, high, low, vol, spy, rank_universe=None, factors=None):
     close, high, low = close.ffill(limit=5), high.ffill(limit=5), low.ffill(limit=5)
     vol = vol.fillna(0)
     spy = spy.reindex(close.index).ffill()
-    signals, valid = build_signals(close, high, low, vol, rank_universe)
+    signals, valid = build_signals(close, high, low, vol, rank_universe, factors)
 
     fwd, spy_fwd, mdd = {}, {}, {}
     entry = close.shift(-1)
@@ -444,6 +533,9 @@ NOTES = [
                   "'30W Turns Up' and 'Enter Stage 2' count once per 20 trading days."),
     ("Momentum Pullback", "12-month return - 3-month return - 3 x 1-month return, ranked across S&P 500 members each day. "
                           "'Top 25' takes the 25 highest; 'in Uptrend' only considers stocks in Stage 2 or above the 200-day with the 50-day above it."),
+    ("Residual Momentum", "Blitz, Huij & Van Vliet (2011). Each month, regress a stock's excess return on the factors over the past 36 "
+                          "months (ending last month); RM = sum of the residuals for months t-12..t-2 / their standard deviation. "
+                          "3-factor = market, size (IWM - SPY), value (IWD - IWF); market-only uses the market alone. T-bill = ^IRX."),
     ("Event vs State", "Events happen on one day (a cross, a new high). States describe a chart on any day (above the 200-day). "
                        "States are tested on every day they're true, so their counts are much larger."),
     ("Bearish signals", "For bear signals, underperformance or higher crash risk means the warning worked."),
@@ -596,11 +688,17 @@ def main():
     print(f"Downloading {len(universe)} tickers + SPY since {a.start}. Expect a few minutes, and some "
           f"'possibly delisted' messages for old tickers — that's normal.")
     close, high, low, vol, spy = download(universe, a.start)
+    factors = None
+    try:
+        factors = factor_returns(a.start)
+        print(f"Factor data: {factors.index[0]} to {factors.index[-1]}")
+    except Exception as e:  # noqa: BLE001
+        print(f"  Factor data unavailable ({e}); residual momentum skipped this run.")
     print(f"Got prices for {close.shape[1]} stocks. Running backtest...")
     cur_mask = np.broadcast_to(close.columns.isin(current)[None, :], close.shape)
     pit_df = membership_mask(membership, close.index, close.columns) if membership is not None else None
     P = prepare(close, high, low, vol, spy, pit_df if pit_df is not None
-                else pd.DataFrame(cur_mask, index=close.index, columns=close.columns))
+                else pd.DataFrame(cur_mask, index=close.index, columns=close.columns), factors)
 
     if membership is not None:
         pit = pit_df.values
