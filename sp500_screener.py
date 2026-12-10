@@ -1390,7 +1390,7 @@ renderGuide();
 """
 
 
-def export_technical(results, close, asof, path="technical_latest.json"):
+def export_technical(results, close, asof, path="technical_latest.json", etf=None):
     """Per-stock technical state for the Watchlist page (watchlist.py)."""
     import json
     hl = [c for c in results.columns if c.startswith("New 52W High (")][0]
@@ -1408,11 +1408,14 @@ def export_technical(results, close, asof, path="technical_latest.json"):
             "e821": bool(r["8 > 21 EMA"]), "bull_days": _num(r["Days Since 8/21 Bull Cross"], 0),
             "up30": bool(r["30W Rising"]) if r["30W Rising"] is not None and not (isinstance(r["30W Rising"], float) and np.isnan(r["30W Rising"])) else None,
             "new_high": bool(r[hl]), "rv": _num(r["Rel Vol"]),
+            "rm": _num(r.get("Resid Mom"), 2), "rm_pct": _num(r.get("Resid Pctile"), 0),
             "px": [_num(v) for v in tail[t].values] if t in tail else [],
             "ma": [_num(v) for v in tail50[t].values] if t in tail50 else [],
         }
     with open(path, "w") as fh:
-        json.dump({"asof": str(asof), "stocks": rows}, fh, default=lambda o: bool(o) if isinstance(o, (np.bool_,)) else str(o))
+        spy = next((x for x in (etf or {}).get("rows", []) if x.get("t") == "SPY"), None)
+        market = {"ten": spy["ten"], "a200": spy["a200"], "r12": spy.get("r12"), "asof": (etf or {}).get("asof")} if spy else None
+        json.dump({"asof": str(asof), "stocks": rows, "market": market}, fh, default=lambda o: bool(o) if isinstance(o, (np.bool_,)) else str(o))
 
 
 # --------------------------------------------------------------------------
@@ -1469,7 +1472,7 @@ def main():
         with open("etf_summary.json") as fh:
             etf_bt = json.load(fh)
     write_dashboard(results, screens, a.html, asof, a, bt, close, etf, etf_bt)
-    export_technical(results, close, asof)
+    export_technical(results, close, asof, etf=etf)
 
     print(f"\nDone — {len(results)} stocks screened, data as of {asof}.")
     for k, v in screens.items():
