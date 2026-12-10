@@ -102,6 +102,27 @@ def rsi(close: pd.DataFrame, n: int = 14) -> pd.DataFrame:
     return 100 - 100 / (1 + gain / loss)
 
 
+def weekly_ma(close, weeks):
+    """Weinstein-style moving average of WEEKLY closes, as a daily series.
+    The current (unfinished) week uses the latest close, like a weekly chart,
+    so on any day only prices known that day are used (no look-ahead)."""
+    wk = close.index.to_period("W-FRI")
+    wclose = close.groupby(wk).last()
+    prev = wclose.rolling(weeks - 1).sum().shift(1)        # the previous weeks-1 completed weeks
+    prev = prev.reindex(wk)
+    prev.index = close.index
+    return (prev + close) / weeks
+
+
+def weekly_trend(close, rising_days=20):
+    """10-week and 30-week averages and whether each is rising (higher than ~4 weeks ago)."""
+    ma10, ma30 = weekly_ma(close, 10), weekly_ma(close, 30)
+    up10 = (ma10 > ma10.shift(rising_days)).where(ma10.shift(rising_days).notna())
+    up30 = (ma30 > ma30.shift(rising_days)).where(ma30.shift(rising_days).notna())
+    dn30 = (ma30 < ma30.shift(rising_days)).where(ma30.shift(rising_days).notna())
+    return ma10, ma30, up10, up30, dn30
+
+
 def compute_signals(close, high, low, vol, cross_days=5, ma_cross_days=10, high_low_days=5, top=25):
     close, high, low = close.ffill(), high.ffill(), low.ffill()
     vol = vol.fillna(0)
@@ -168,6 +189,17 @@ def compute_signals(close, high, low, vol, cross_days=5, ma_cross_days=10, high_
     out["Buy Score"] = (100 * (0.5 * mom_pct + 0.5 * pull_pct)).where(uptrend)
     candidates = out["Buy Score"].rank(ascending=False, method="first") <= top
 
+    # Weinstein 10-week / 30-week averages of weekly closes; rising = higher than 4 weeks ago
+    ma10w, ma30w, up10, up30, dn30 = weekly_trend(close)
+    out["10W MA"], out["30W MA"] = last(ma10w), last(ma30w)
+    out["10W Rising"], out["30W Rising"] = last(up10), last(up30)
+    u30 = up30.fillna(False).astype(bool)
+    turned = u30 & ~u30.shift(1, fill_value=False)
+    out["Days Since 30W Turned Up"] = _days_since(turned)
+    stage2 = (c > out["30W MA"]) & (out["30W Rising"] == True)
+    stage4 = (c < out["30W MA"]) & (last(dn30) == True)
+    out["Stage"] = np.where(out["30W MA"].isna(), None, np.where(stage2, "Stage 2", np.where(stage4, "Stage 4", "Transition")))
+
     # Not enough history for the 200 SMA -> don't let NaN comparisons count as False signals
     short_hist = out["200 SMA"].isna()
     for col in ["50 > 200 SMA", "Above 200 SMA", "Bull MA Stack", "Bear MA Stack"]:
@@ -183,6 +215,10 @@ def compute_signals(close, high, low, vol, cross_days=5, ma_cross_days=10, high_
         "Death Cross": out["Days Since Death Cross"] < ma_cross_days,
         "50 above 200 SMA": out["50 > 200 SMA"] == True,
         "Above 200 SMA": out["Above 200 SMA"] == True,
+        "Stage 2 (above rising 30W)": out["Stage"] == "Stage 2",
+        "10W & 30W Rising": (out["10W MA"] > out["30W MA"]) & (out["10W Rising"] == True) & (out["30W Rising"] == True),
+        "30W Just Turned Up": out["Days Since 30W Turned Up"] < ma_cross_days,
+        "Stage 4 (below falling 30W)": out["Stage"] == "Stage 4",
         "New 52W Highs": out[f"New 52W High ({high_low_days}d)"],
         "New 52W Highs on Volume": out[f"New 52W High on Volume ({high_low_days}d)"],
         "New 52W Lows": out[f"New 52W Low ({high_low_days}d)"],
@@ -330,6 +366,10 @@ SCREEN_INFO = {
     "Death Cross": ("50-day SMA crossed below the 200-day SMA in the last {mcd} trading days.", True, "Death Cross"),
     "50 above 200 SMA": ("50-day SMA is above the 200-day SMA. Long-term uptrend in place.", False, "State: 50 above 200 SMA"),
     "Above 200 SMA": ("Price is above its 200-day SMA.", False, "State: Above 200 SMA"),
+    "Stage 2 (above rising 30W)": ("Price above a rising 30-week average (Weinstein Stage 2, the advancing stage).", False, "State: Stage 2 (above rising 30W)"),
+    "10W & 30W Rising": ("10-week average above the 30-week, and both rising. Uptrend confirmed on both timeframes.", False, "State: 10W & 30W Rising"),
+    "30W Just Turned Up": ("The 30-week average started rising in the last {mcd} trading days.", False, "30W Turns Up"),
+    "Stage 4 (below falling 30W)": ("Price below a falling 30-week average (Weinstein Stage 4, the declining stage).", True, "State: Stage 4 (below falling 30W)"),
     "New 52W Highs": ("Made a new 52-week high in the last {hl} trading days.", False, "New 52W High"),
     "New 52W Highs on Volume": ("New 52-week high in the last {hl} days on volume at least 1.5x its 50-day average.", False, "New 52W High on Volume"),
     "New 52W Lows": ("Made a new 52-week low in the last {hl} trading days.", True, "New 52W Low"),
@@ -376,6 +416,7 @@ def write_dashboard(results, screens, path, asof, args, backtest=None, close=Non
             "e": flag(r["8 > 21 EMA"]), "ed": _num(bull if r["8 > 21 EMA"] else bear, 0),
             "m": flag(r["50 > 200 SMA"]), "md": _num(gold if r["50 > 200 SMA"] else death, 0),
             "a200": flag(r["Above 200 SMA"]), "a50": flag(r["Above 50 SMA"]),
+            "stg": r["Stage"] if isinstance(r["Stage"], str) else None,
             "sc": _num(r["Buy Score"], 0), "mp": _num(r["Mom Pctile"], 0), "pp": _num(r["Pullback Pctile"], 0),
             "mom": _num(r["12-1 Mom %"], 1), "r3": _num(r["3M Return %"], 1),
             "px": sp[0], "ma": sp[1],
@@ -684,7 +725,8 @@ function spark(px, ma, cls){
 function btBox(s){
   if (!s || !s.bt) return `<div class="h">Backtest</div><span class="meh">Run <code>sp500_backtest.py</code> in this folder to see how this has done historically.</span>`;
   const b = s.bt, e = b.edge, isState = b.type === "State" || b.type === "Score";
-  const label = (s.btkey !== s.name && !s.name.startsWith(s.btkey) && !s.btkey.startsWith("Buy Score")) ? ` · tested as “${esc(s.btkey.replace("State: ",""))}”` : "";
+  const bk = s.btkey.replace("State: ","");
+  const label = (bk !== s.name && !s.name.startsWith(bk) && !s.btkey.startsWith("Buy Score")) ? ` · tested as “${esc(s.btkey.replace("State: ",""))}”` : "";
   if (!b.verdict) return `<div class="h">3 months after</div><div class="row num"><span>Avg <b>${sgn(b.avg)}%</b></span><span>vs avg stock <b>${sgn(e)}%</b></span></div><div class="v meh">Rerun the latest sp500_backtest.py for verdicts.</div>`;
   const outp = b.verdict.startsWith("Consistently out"), under = b.verdict.startsWith("Consistently under");
   const retCls = outp ? (s.bear ? "bad" : "good") : under ? (s.bear ? "good" : "bad") : "meh";
@@ -735,7 +777,7 @@ let cur = 1, sortKey = "off", sortDir = -1;
 const COLS = [
   {k:"t", h:"Ticker", l:1}, {k:"px", h:"6 months", l:1}, {k:"n", h:"Name", l:1}, {k:"s", h:"Sector", l:1},
   {k:"c", h:"Close"}, {k:"chg", h:"Day %"}, {k:"off", h:"Off 52W High"}, {k:"rsi", h:"RSI"}, {k:"sc", h:"Buy Score"},
-  {k:"ed", h:"8 / 21"}, {k:"md", h:"50 / 200"}, {k:"a200", h:"vs 200-day"},
+  {k:"ed", h:"8 / 21"}, {k:"md", h:"50 / 200"}, {k:"stg", h:"30-week"}, {k:"a200", h:"vs 200-day"},
 ];
 const crossPill = (st, d) => st==null ? `<span class="pill n">n/a</span>` : `<span class="pill ${st?"u":"d"}">${st?"Bull":"Bear"}${d!=null?` ${fmt(d,0)}d`:""}</span>`;
 function cell(r, k){
@@ -751,6 +793,7 @@ function cell(r, k){
     case "sc": return `<td class="num">${r.sc==null?`<span class="meh">—</span>`:fmt(r.sc,0)}</td>`;
     case "ed": return `<td>${crossPill(r.e, r.ed)}</td>`;
     case "md": return `<td>${crossPill(r.m, r.md)}</td>`;
+    case "stg": return `<td>${r.stg==null?`<span class="pill n">n/a</span>`:`<span class="pill ${r.stg==="Stage 2"?"u":r.stg==="Stage 4"?"d":"n"}">${r.stg==="Transition"?"Flat":r.stg}</span>`}</td>`;
     case "a200": return `<td>${r.a200==null?`<span class="pill n">n/a</span>`:`<span class="pill ${r.a200?"u":"d"}">${r.a200?"Above":"Below"}</span>`}</td>`;
   }
 }
@@ -758,6 +801,7 @@ function sortVal(r, k){
   if (k==="ed") return r.e==null ? null : (r.e?1:-1) * (1000 - (r.ed??999));
   if (k==="md") return r.m==null ? null : (r.m?1:-1) * (1000 - (r.md??999));
   if (k==="a200") return r.a200==null ? null : +r.a200;
+  if (k==="stg") return r.stg==null ? null : ({"Stage 2":2,"Transition":1,"Stage 4":0})[r.stg];
   if (k==="px") { const p = (r.px||[]).filter(v=>v!=null); return p.length ? p[p.length-1]/p[0] : null; }
   return r[k];
 }
@@ -787,7 +831,7 @@ function renderTable(){
   });
   $("tbody").innerHTML = rows.length ? rows.map(r => `<tr>${COLS.map(c => cell(r, c.k)).join("")}</tr>`).join("")
     : `<tr><td class="empty" colspan="${COLS.length}">No stocks match this screen today.</td></tr>`;
-  $("count").textContent = `${rows.length} of ${s.tickers.length} shown · click a column to sort · 8/21 and 50/200 show the current trend and days since the last cross · dashed line on charts = 50-day`;
+  $("count").textContent = `${rows.length} of ${s.tickers.length} shown · click a column to sort · 8/21 and 50/200 show the current trend and days since the last cross · 30-week: Stage 2 = above a rising 30-week average, Stage 4 = below a falling one · dashed line on charts = 50-day`;
 }
 $("q").oninput = renderTable; $("sector").onchange = renderTable;
 renderTable();
