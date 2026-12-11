@@ -1,0 +1,32 @@
+{
+ "snapshots": [
+  {
+   "month": "2026-12",
+   "date": "2026-12-10",
+   "rule": "ins_quality_trend",
+   "suggested": true,
+   "picks": [
+    {
+     "t": "PLTR",
+     "insiders": 1,
+     "total": 122253519
+    },
+    {
+     "t": "ECL",
+     "insiders": 1,
+     "total": 184875
+    },
+    {
+     "t": "URI",
+     "insiders": 1,
+     "total": 150086
+    },
+    {
+     "t": "AMT",
+     "insiders": 1,
+     "total": 63718
+    }
+   ]
+  }
+ ]
+}
