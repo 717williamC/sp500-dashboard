@@ -511,6 +511,125 @@ def insider_rules(long):
     return out
 
 
+# How to hold Suggested buys, fixed in advance. Every exit is measured against the equal-weight
+# average of S&P 500 members over exactly the days the stock was held.
+EXIT_RULES = [("hold3", "Hold 3 months", 63, None, None),
+              ("hold6", "Hold 6 months", 126, None, None),
+              ("trend6", "Hold up to 6 months, sell early if it closes below its 200-day average", 126, "trend", None),
+              ("stop6", "Hold up to 6 months, sell early if it falls 15% from the purchase price", 126, "stop", -0.15)]
+GATE_MIN_OFF = 30          # the market gate needs at least this many cases bought during broken markets
+GATE_T = -2.0              # ...and those buys must be clearly worse (t-stat of the difference), not just worse by chance
+
+
+def _insider_mask(long, key):
+    import watchlist as W
+    q = long["Quality"]
+    fund_ok = (q >= W.WATCH_MIN_QUALITY) & (long["nflags"] <= W.MAX_FLAGS) & ~long["losing"]
+    trend_ok = long["stage2"] | long["uptrend"]
+    return {"ins_any": long["ins"], "ins_quality": long["ins"] & fund_ok,
+            "ins_quality_trend": long["ins"] & fund_ok & trend_ok}[key]
+
+
+def _exit_stats(tr, key):
+    if not len(tr):
+        return None
+    e = tr[key + "_ex"]
+    yrs = e.groupby(tr["year"])
+    yearly = yrs.mean()[yrs.size() >= INSIDER_MIN_YEAR]
+    late = tr["year"] >= pd.Timestamp(SPLIT_DATE).year
+    days = tr[key + "_days"].mean()
+    pm = e / (tr[key + "_days"] / 21)                    # excess per month held, so short and long holds compare fairly
+    return {"pm": round(float(pm.mean() * 100), 3), "pm_2019": round(float(pm[late].mean() * 100), 3) if late.any() else None,
+            "excess": round(float(e.mean() * 100), 2),
+            "excess_2019": round(float(e[late].mean() * 100), 2) if late.any() else None,
+            "per_month": round(float(e.mean() * 100 / (days / 21)), 2),
+            "years_positive": f"{int((yearly > 0).sum())} / {len(yearly)}",
+            "years_share": round(float((yearly > 0).mean()), 3) if len(yearly) else None,
+            "win": round(float((e > 0).mean() * 100), 1),
+            "deep_loss": round(float((tr[key + "_low"] <= -0.20).mean() * 100), 1),
+            "days": round(float(days)), "n": int(len(tr))}
+
+
+def _exit_better(v, b):
+    """At least as good as the simpler way of holding on every measure, per month held."""
+    return bool(v and b and v["pm"] >= b["pm"] and (v["pm_2019"] if v["pm_2019"] is not None else -1e9) >= (b["pm_2019"] if b["pm_2019"] is not None else 1e9)
+                and (v["years_share"] or 0) >= (b["years_share"] or 0) and v["deep_loss"] <= b["deep_loss"])
+
+
+def exit_and_gate(long, adj, members, spy, rule):
+    """For the insider rule in use: compare ways of holding, and whether to skip buys in broken markets."""
+    if not rule:
+        return None
+    mask = _insider_mask(long, rule) & long["fwd_3M"].notna()
+    cases = long[mask]
+    A = adj.ffill(limit=5)
+    rets = A.pct_change().where(members.reindex(index=A.index, columns=A.columns).fillna(False).astype(bool))
+    ew = (1 + rets.mean(axis=1).fillna(0)).cumprod()
+    sma200 = A.rolling(200).mean()
+    pos = {d: i for i, d in enumerate(A.index)}
+    rows = []
+    for d, t, m in zip(cases["day"], cases["ticker"], cases["month"]):
+        i0 = pos[d] + 1
+        if t not in A.columns or i0 + 126 >= len(A.index):
+            continue                                      # every exit needs the full 6 months, so all are compared on the same cases
+        p = A[t].values[i0:i0 + 127]
+        if np.isnan(p[0]) or p[0] <= 0:
+            continue
+        sm = sma200[t].values[i0:i0 + 127]
+        e0 = ew.values[i0]
+        row = {"year": pd.Timestamp(m).year}
+        for key, _, h, kind, stop in EXIT_RULES:
+            j = h
+            for k in range(1, h + 1):
+                if np.isnan(p[k]):
+                    continue
+                if kind == "trend" and not np.isnan(sm[k]) and p[k] < sm[k]:
+                    j = k; break
+                if kind == "stop" and p[k] / p[0] - 1 <= stop:
+                    j = k; break
+            pj = p[j] if not np.isnan(p[j]) else pd.Series(p[:j + 1]).ffill().iloc[-1]
+            r = pj / p[0] - 1
+            row[key + "_ex"] = r - (ew.values[i0 + j] / e0 - 1)
+            row[key + "_days"] = j
+            row[key + "_low"] = np.nanmin(p[:j + 1]) / p[0] - 1
+        rows.append(row)
+    out = {"rule": rule, "exits": {}, "gate": None}
+    tr = pd.DataFrame(rows)
+    if len(tr):
+        for key, label, *_ in EXIT_RULES:
+            st = _exit_stats(tr, key)
+            if st:
+                out["exits"][key] = {**st, "label": label}
+        chosen = "hold3"
+        for key in ("hold6", "trend6", "stop6"):
+            if key in out["exits"]:
+                out["exits"][key]["passes"] = _exit_better(out["exits"][key], out["exits"][chosen])
+                if out["exits"][key]["passes"]:
+                    chosen = key
+        out["exit"] = {"key": chosen, "label": out["exits"][chosen]["label"]}
+    # market gate: S&P 500 above its 10-month average at the month-end the stock qualified
+    me = spy.groupby(spy.index.to_period("M")).last()
+    healthy = (me > me.rolling(10).mean()).rename("healthy")
+    per = pd.to_datetime(long["month"]).dt.to_period("M")
+    ok = per.map(healthy).fillna(True).astype(bool)
+    ex = long["fwd_3M"] - long.groupby("month")["fwd_3M"].transform("mean")
+    ex6 = long["fwd_6M"] - long.groupby("month")["fwd_6M"].transform("mean")
+    allc = _rule_stats(long, mask, ex, ex6, INSIDER_MIN_YEAR)
+    on = _rule_stats(long, mask & ok, ex, ex6, INSIDER_MIN_YEAR)
+    off = _rule_stats(long, mask & ~ok, ex, ex6, 1)
+    t = None
+    # one observation per month (stocks bought in the same month move together, so counting each would overstate the evidence)
+    eon = ex[mask & ok & long["fwd_3M"].notna()].groupby(long["month"]).mean()
+    eoff = ex[mask & ~ok & long["fwd_3M"].notna()].groupby(long["month"]).mean()
+    if len(eon) > 2 and len(eoff) > 2:
+        se = np.sqrt(eon.var() / len(eon) + eoff.var() / len(eoff))
+        t = round(float((eoff.mean() - eon.mean()) / se), 2) if se > 0 else None
+    use = bool(off and on and off["n"] >= GATE_MIN_OFF and len(eoff) >= 12 and t is not None and t <= GATE_T and off["excess_3m"] < 0)
+    out["gate"] = {"all": allc, "on": on, "off": off, "use": use, "min_off": GATE_MIN_OFF, "t": t, "t_needed": GATE_T, "off_months_with_buys": int(len(eoff)),
+                   "months_off": int((~healthy.reindex(per.unique()).fillna(True).astype(bool)).sum())}
+    return out
+
+
 # --------------------------------------------------------------------------
 def write_outputs(res, metrics, cal, port, port_cal, period, wl=None, ins=None, xlsx="fundamentals_backtest_results.xlsx", js="fundamentals_backtest.json"):
     rows = []
@@ -544,7 +663,9 @@ def write_outputs(res, metrics, cal, port, port_cal, period, wl=None, ins=None, 
         if wl:
             pd.DataFrame({k: v for k, v in wl.items() if k != "decision"}).T.rename(index={"watch": "Watchlist rule", "risk": "Risk list rule"}).to_excel(xw, sheet_name="Watchlist rule")
         if ins:
-            pd.DataFrame({k: v for k, v in ins.items() if k != "decision"}).T.to_excel(xw, sheet_name="Insider buying")
+            pd.DataFrame({k: v for k, v in ins.items() if k not in ("decision", "hold")}).T.to_excel(xw, sheet_name="Insider buying")
+            if ins.get("hold") and ins["hold"].get("exits"):
+                pd.DataFrame(ins["hold"]["exits"]).T.to_excel(xw, sheet_name="Insider exits")
         notes.to_excel(xw, sheet_name="Notes", index=False)
         for ws in xw.book.worksheets:
             ws.column_dimensions["A"].width = 44
@@ -554,7 +675,7 @@ def write_outputs(res, metrics, cal, port, port_cal, period, wl=None, ins=None, 
            "portfolio": port, "portfolio_calibrated": {k: port_cal[k] for k in ("top", "beat_months")},
            "metrics": {m: {"ic": round(float(r["Avg IC"]), 4), "t": round(float(r["IC t-stat"]), 2)} for m, r in metrics.iterrows()},
            "watchlist": ({k: ({**v, "period": period} if k != "decision" else v) for k, v in wl.items()} if wl else None),
-           "insider": ({k: ({**v, "period": period} if k != "decision" else v) for k, v in ins.items()} if ins else None)}
+           "insider": ({k: ({**v, "period": period} if k not in ("decision", "hold") else v) for k, v in ins.items()} if ins else None)}
     with open(js, "w") as fh:
         json.dump(out, fh)
     return summary
@@ -578,6 +699,8 @@ def run(uni, membership, snaps, adj, close, splits, spy, factors=None, sess=None
         try:
             long = add_insider(long, uni, sess, months)
             ins = insider_rules(long)
+            if ins and ins["decision"]["rule"]:
+                ins["hold"] = exit_and_gate(long, adj, members, spy, ins["decision"]["rule"])
         except Exception as e:  # noqa: BLE001
             print(f"  Insider backtest skipped ({e})")
     cal = calibrate(long)
@@ -596,6 +719,14 @@ def run(uni, membership, snaps, adj, close, splits, spy, factors=None, sess=None
         for k in [k for k, _ in INSIDER_RULES] + ["control"]:
             if k in ins:
                 print(f"  {ins[k]['label']}: {ins[k]}")
+        h = ins.get("hold") or {}
+        for k, v in (h.get("exits") or {}).items():
+            print(f"  exit {v['label']}: {v}")
+        if h.get("exit"):
+            print(f"Holding rule used: {h['exit']['label']}")
+        if h.get("gate"):
+            g = h["gate"]
+            print(f"Market gate: bought in broken markets {g['off']}; healthy {g['on']} -> {'USE the gate' if g['use'] else 'no gate'}")
         d = ins["decision"]
         if d.get("insiders_add") is not None:
             print(f"  Insiders add {d['insiders_add']:+.2f}% per 3 months over the same filters ({d['insiders_add_2019']}% after 2019)")
