@@ -279,6 +279,7 @@ select{background:var(--panel);border:1px solid var(--line);color:var(--ink);bor
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .chip{font-size:12px;font-weight:600;border-radius:6px;padding:1px 7px;background:var(--soft);color:var(--muted)}
 .chip.g{background:var(--up-bg);color:var(--up)} .chip.r{background:var(--dn-bg);color:var(--dn)}
+.chip.sty{background:transparent;border:1px solid var(--line);color:var(--ink)}
 ul.why{list-style:none;margin:0;padding:0;font-size:13px;display:grid;gap:3px}
 ul.why li{display:flex;gap:7px;align-items:flex-start}
 ul.why li::before{content:"✓";color:var(--up);font-weight:700;flex:none}
@@ -471,7 +472,7 @@ function insCard(r, i){
     ${spark(r.px, r.ma)}
     ${PLAN ? `<div class="plan num">Plan: ${esc(PLAN)}</div>` : ""}
     <ul class="ins"><li class="inshead">Bought in the last ${D.insmeta ? D.insmeta.window : 60} days (latest filing ${esc(I.last_filed)})</li>${I.buys.slice(0,3).map(b => `<li><b>${money(b.value)}</b> · ${esc(b.title)} ${esc(b.owner)} · ${esc(b.date)}${b.price ? ` at $${fmt(b.price,2)}` : ""}</li>`).join("")}</ul>
-    <div class="chips">${chip("Quality", r.Q)}${chip("Strength", r.S)}${stagePill(r.stage)}${n(r.rmp)==null ? "" : `<span class="chip ${r.rmp>=80?"g":r.rmp<=20?"r":""}">Resid. mom. ${Math.round(r.rmp)}th pct</span>`}</div>
+    <div class="chips">${stylePill(r)}${chip("Quality", r.Q)}${chip("Strength", r.S)}${stagePill(r.stage)}${n(r.rmp)==null ? "" : `<span class="chip ${r.rmp>=80?"g":r.rmp<=20?"r":""}">Resid. mom. ${Math.round(r.rmp)}th pct</span>`}</div>
     ${r.good.length ? `<ul class="why">${r.good.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
     ${r.cautions.length ? `<ul class="why caution">${r.cautions.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
     <div class="facts num"><div><span>Price</span><b>${n(r.close)==null?"—":"$"+fmt(r.close,2)}</b></div><div><span>P/E</span><b>${n(r.pe)==null?"—":fmt(r.pe)+"x"}</b></div>
@@ -499,6 +500,12 @@ function spark(px, ma){
   return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${mal}<path d="M${path(px)}" fill="none" stroke="${col}" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>`;
 }
 const chip = (k, v, risk) => n(v)==null ? "" : `<span class="chip ${v>=60?"g":v<40?"r":""}">${k} ${Math.round(v)}</span>`;
+// Style tag: sector-relative Value and Growth scores (a description for diversification, not a signal)
+const styleOf = r => { const v = n(r.V), g = n(r.G); if (v == null || g == null) return null;
+  return v >= 60 && g < 60 ? "Value" : g >= 60 && v < 60 ? "Growth" : "Blend"; };
+const stylePill = r => { const s = styleOf(r); return s ? `<span class="chip sty" title="Based on its Value and Growth scores within its sector">${s}</span>` : ""; };
+const styleMix = list => { const c = {}; list.forEach(r => { const s = styleOf(r); if (s) c[s] = (c[s]||0) + 1; });
+  const parts = ["Value","Blend","Growth"].filter(k => c[k]).map(k => `${c[k]} ${k}`); return parts.length ? " · styles: " + parts.join(", ") : ""; };
 const stagePill = s => s ? `<span class="chip ${s==="Stage 2"?"g":s==="Stage 4"?"r":""}">${esc(s==="Transition"?"Flat 30-week":s)}</span>` : "";
 
 function card(r, i, isRisk){
@@ -507,7 +514,7 @@ function card(r, i, isRisk){
       <div class="score num"><b>${r.score ?? "—"}</b><span>Combined</span></div></div>
     <div class="nm" title="${esc(r.name)}">${esc(r.name)} · ${esc(r.sector)}</div>
     ${spark(r.px, r.ma)}
-    <div class="chips">${chip("Quality", r.Q)}${chip("Value", r.V)}${chip("Strength", r.S)}${chip("Growth", r.G)}${stagePill(r.stage)}${n(r.rmp)==null ? "" : `<span class="chip ${r.rmp>=80?"g":r.rmp<=20?"r":""}">Resid. mom. ${Math.round(r.rmp)}th pct</span>`}</div>
+    <div class="chips">${stylePill(r)}${chip("Quality", r.Q)}${chip("Value", r.V)}${chip("Strength", r.S)}${chip("Growth", r.G)}${stagePill(r.stage)}${n(r.rmp)==null ? "" : `<span class="chip ${r.rmp>=80?"g":r.rmp<=20?"r":""}">Resid. mom. ${Math.round(r.rmp)}th pct</span>`}</div>
     <ul class="why ${isRisk?"bad":""}">${r.reasons.map(x => `<li>${esc(x)}</li>`).join("")}</ul>
     ${!isRisk && r.cautions && r.cautions.length ? `<ul class="why caution">${r.cautions.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
     <div class="facts num"><div><span>Price</span><b>${n(r.close)==null?"—":"$"+fmt(r.close,2)}</b></div><div><span>P/E</span><b>${n(r.pe)==null?"—":fmt(r.pe)+"x"}</b></div>
@@ -519,7 +526,7 @@ function draw(){
   if ($("v-ins").classList.contains("on")) {
     const sec = $("sector").value, list = D.sugg.filter(r => !sec || r.sector === sec);
     $("c-ins").innerHTML = list.length ? list.map(insCard).join("") : `<div class="empty">No ${PROVEN ? "suggested buys" : "insider purchases"} ${sec ? "in this sector " : ""}right now.</div>`;
-    $("count").textContent = `${list.length} shown · most insiders buying first, then most dollars`;
+    $("count").textContent = `${list.length} shown · most insiders buying first, then most dollars${styleMix(list)}`;
     return;
   }
   const sec = $("sector").value, isRisk = $("v-risk").classList.contains("on");
@@ -527,7 +534,7 @@ function draw(){
   $(isRisk ? "c-risk" : "c-watch").innerHTML = list.length ? list.map((r,i) => card(r, i, isRisk)).join("")
     : `<div class="empty">No stocks ${sec ? "in this sector " : ""}meet the rules today.</div>`;
   const total = isRisk ? D.risk_total : D.watch_total;
-  $("count").textContent = `${list.length} shown${total > (isRisk?D.risk:D.watch).length ? ` · top ${(isRisk?D.risk:D.watch).length} of ${total} by combined score` : ""}`;
+  $("count").textContent = `${list.length} shown${total > (isRisk?D.risk:D.watch).length ? ` · top ${(isRisk?D.risk:D.watch).length} of ${total} by combined score` : ""}${styleMix(list)}`;
 }
 draw();
 }
