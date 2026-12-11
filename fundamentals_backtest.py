@@ -538,8 +538,12 @@ def _exit_stats(tr, key):
     yearly = yrs.mean()[yrs.size() >= INSIDER_MIN_YEAR]
     late = tr["year"] >= pd.Timestamp(SPLIT_DATE).year
     days = tr[key + "_days"].mean()
-    pm = e / (tr[key + "_days"] / 21)                    # excess per month held, so short and long holds compare fairly
-    return {"pm": round(float(pm.mean() * 100), 3), "pm_2019": round(float(pm[late].mean() * 100), 3) if late.any() else None,
+    # excess per month held = average excess / average months held (an average of per-trade ratios would let a few
+    # very short holds dominate), so short and long holds compare fairly
+    mo = tr[key + "_days"] / 21
+    pm = e.mean() / mo.mean()
+    pm19 = e[late].mean() / mo[late].mean() if late.any() else None
+    return {"pm": round(float(pm * 100), 3), "pm_2019": round(float(pm19 * 100), 3) if pm19 is not None else None,
             "excess": round(float(e.mean() * 100), 2),
             "excess_2019": round(float(e[late].mean() * 100), 2) if late.any() else None,
             "per_month": round(float(e.mean() * 100 / (days / 21)), 2),
