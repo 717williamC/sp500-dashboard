@@ -57,12 +57,19 @@ ASSETS = [
     ("USO", "Crude oil", "Real assets"),
     ("DBC", "Broad commodities", "Real assets"),
     ("VNQ", "REITs", "Real assets"),
+    ("IWD", "Value stocks (Russell 1000 Value)", "Styles & factors"),
+    ("IWF", "Growth stocks (Russell 1000 Growth)", "Styles & factors"),
+    ("QUAL", "Quality", "Styles & factors"),
+    ("MTUM", "Momentum", "Styles & factors"),
+    ("USMV", "Low volatility", "Styles & factors"),
+    ("SCHD", "Dividend payers", "Styles & factors"),
+    ("RSP", "Equal-weight S&P 500", "Styles & factors"),
     ("UUP", "US dollar", "Currencies & crypto"),
     ("FXE", "Euro", "Currencies & crypto"),
     ("FXY", "Japanese yen", "Currencies & crypto"),
     ("BTC-USD", "Bitcoin", "Currencies & crypto"),
 ]
-GROUPS = ["US stocks", "International stocks", "Sectors", "Bonds", "Real assets", "Currencies & crypto"]
+GROUPS = ["US stocks", "Styles & factors", "International stocks", "Sectors", "Bonds", "Real assets", "Currencies & crypto"]
 MACRO = {"^TNX": "10-year Treasury yield", "^IRX": "3-month T-bill yield", "^VIX": "VIX (expected volatility)",
          "DX-Y.NYB": "US dollar index", "CL=F": "Crude oil (front month)"}
 NAMES = {t: n for t, n, _ in ASSETS}
@@ -224,7 +231,7 @@ def write_summary(R, gaining, losing, rotation, breadth, tnx, curve, vix):
         if vch is not None:
             bits.append(f"the VIX {'fell' if vch < 0 else 'rose'} to {vix[0]:.1f}")
         out.append(f"{tone}: " + ", ".join(bits) + ".")
-    wk = sorted([r for r in R.values() if r["r1w"] is not None and r["g"] != "Sectors"], key=lambda r: -r["r1w"])
+    wk = sorted([r for r in R.values() if r["r1w"] is not None and r["g"] not in ("Sectors", "Styles & factors")], key=lambda r: -r["r1w"])
     sec = sorted([r for r in R.values() if r["r1w"] is not None and r["g"] == "Sectors"], key=lambda r: -r["r1w"])
     if wk and sec:
         out.append(f"Best performer: {wk[0]['n']} ({_s(wk[0]['r1w'])}); worst: {wk[-1]['n']} ({_s(wk[-1]['r1w'])}). "
@@ -238,6 +245,17 @@ def write_summary(R, gaining, losing, rotation, breadth, tnx, curve, vix):
         tilt.append(f"gold {'jumped' if gld > 0 else 'fell'} {abs(gld):.1f}%")
     if tilt:
         out.append(tilt[0][0].upper() + "; ".join(tilt)[1:] + ".")
+    iwd, iwf, rsp = g("IWD"), g("IWF"), g("RSP")
+    fac = sorted([r for r in R.values() if r["g"] == "Styles & factors" and r["t"] not in ("IWD", "IWF", "RSP") and r["r1w"] is not None], key=lambda r: -r["r1w"])
+    if iwd is not None and iwf is not None:
+        d = iwd - iwf
+        line = (f"Style: {'Value' if d > 0 else 'Growth'} led, by {abs(d):.1f} points (Value {_s(iwd)}, Growth {_s(iwf)})" if abs(d) >= 0.3
+                else f"Style: Value and Growth were roughly even (Value {_s(iwd)}, Growth {_s(iwf)})")
+        if rsp is not None and spy is not None and abs(rsp - spy) >= 0.5:
+            line += f"; the average stock (equal-weight S&P 500) {'beat' if rsp > spy else 'lagged'} the regular S&P 500 by {abs(rsp - spy):.1f} points"
+        if len(fac) >= 2:
+            line += f"; strongest factor: {fac[0]['n']} ({_s(fac[0]['r1w'])}), weakest: {fac[-1]['n']} ({_s(fac[-1]['r1w'])})"
+        out.append(line + ".")
     up = [z["n"] for z in gaining if any("crossed above" in w for w in z["why"])]
     dn = [z["n"] for z in losing if any("fell below" in w for w in z["why"])]
     if up or dn:
