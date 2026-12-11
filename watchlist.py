@@ -315,6 +315,7 @@ ul.why.bad li::before{content:"✕";color:var(--dn)}
 ul.ins{list-style:none;margin:0;padding:8px 10px;background:var(--soft);border-radius:10px;font-size:13px;display:grid;gap:3px}
 ul.ins li b{font-weight:650}
 .inshead{font-size:12.5px;font-weight:650;color:var(--ink)}
+.plan{font-size:12.5px;font-weight:600;color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent);border-radius:8px;padding:5px 9px}
 details.track{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
 details.track summary{cursor:pointer;font-weight:600;color:var(--ink);list-style:none;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
 details.track summary::-webkit-details-marker{display:none}
@@ -428,6 +429,23 @@ $("ins-name").textContent = PROVEN ? "Suggested buys" : "Insider buys";
     h += PROVEN ? `<p><span class="status g">Cleared the bar</span> The rule beat the average stock by at least ${IDEC.bar.edge}% per 3 months, in at least ${Math.round(IDEC.bar.years*100)}% of years and after 2019${IDEC.insiders_add != null ? ", and insider buying added to the filters on their own" : ""}.</p>`
                 : `<p><span class="status y">Didn't clear the bar</span> The rule needs an edge of at least ${IDEC.bar.edge}% per 3 months, positive in ${Math.round(IDEC.bar.years*100)}% of years and after 2019${addsNote}. Until then these are research ideas, not suggestions.</p>`;
   }
+  const HO = IB && IB.hold;
+  if (HO && HO.exits && Object.keys(HO.exits).length) {
+    const ex = HO.exits, used = HO.exit && HO.exit.key, first = ex.hold3 || Object.values(ex)[0];
+    const short = {hold3: "Hold 3 months", hold6: "Hold 6 months", trend6: "Up to 6 months, sell if below 200-day", stop6: "Up to 6 months, sell if down 15%"};
+    const er = k => { const x = ex[k]; if (!x) return "";
+      return `<tr><td>${esc(short[k] || x.label)}${used === k ? " <b>← used</b>" : ""}</td><td class="${x.pm>0?"good":x.pm<0?"bad":""}">${sgn(x.pm,2)}%</td><td>${sgn(x.pm_2019,2)}%</td><td>${esc(x.years_positive)}</td><td>${fmt(x.deep_loss,1)}%</td><td>${Math.round(x.days/21*10)/10} mo</td></tr>`; };
+    h += `<h3 style="margin-top:14px">How to hold</h3><p>The same ${first.n} buys, held four different ways. Compared per month held against the average S&P 500 stock over the same days, so short and long holds are fair to each other. A way of holding is used only if it's at least as good as the simpler one on every measure.</p>
+      <div class="rmt" style="border-top:0;padding-top:0"><div class="tw"><table class="num keep"><tr><th></th><th>vs avg / month</th><th>2019+</th><th>Yrs +</th><th>Fell 20%+ while held</th><th>Avg hold</th></tr>${["hold3","hold6","trend6","stop6"].map(er).join("")}</table></div></div>`;
+  }
+  const G = HO && HO.gate;
+  if (G && G.off) {
+    const broken = D.market && D.market.ten === false;
+    h += `<h3 style="margin-top:14px">Market gate</h3><p>Insider buys made while the S&P 500 was below its 10-month average: <b class="${G.off.excess_3m>0?"good":"bad"}">${sgn(G.off.excess_3m,2)}%</b> vs the average stock over 3 months (${G.off.n} buys in ${G.off_months_with_buys} months), compared with ${sgn(G.on.excess_3m,2)}% in healthy markets. `
+      + (G.use ? `That gap is too big to be chance (t = ${fmt(G.t,1)}), so <b>new buys are skipped while the market's trend is broken.</b>`
+               : `That isn't clear enough to act on (t = ${G.t == null ? "—" : fmt(G.t,1)}; it needs ${G.t_needed} or lower and ${G.min_off}+ buys), so the list ignores the market's trend.`) + `</p>`;
+    if (G.use && broken) h += `<p><span class="status y">On hold</span> The S&P 500 is below its 10-month average right now, so by the backtest's rule these are names to watch, not to buy yet.</p>`;
+  }
   const TR = D.track;
   if (TR && TR.months && TR.months.length) {
     const S3 = TR.summary && TR.summary["3M"];
@@ -443,6 +461,7 @@ $("ins-name").textContent = PROVEN ? "Suggested buys" : "Insider buys";
   if (!m) h += `<p class="meh">No insider data yet: it appears after the next Daily dashboard run.</p>`;
   $("insbox").innerHTML = h;
 })();
+const PLAN = PROVEN && IB && IB.hold && IB.hold.exit ? IB.hold.exit.label : null;
 function insCard(r, i){
   const I = r.ins;
   return `<div class="cc">
@@ -450,6 +469,7 @@ function insCard(r, i){
       <div class="score num"><b>${money(I.total)}</b><span>${I.insiders} insider${I.insiders>1?"s":""}</span></div></div>
     <div class="nm" title="${esc(r.name)}">${esc(r.name)} · ${esc(r.sector||"")}</div>
     ${spark(r.px, r.ma)}
+    ${PLAN ? `<div class="plan num">Plan: ${esc(PLAN)}</div>` : ""}
     <ul class="ins"><li class="inshead">Bought in the last ${D.insmeta ? D.insmeta.window : 60} days (latest filing ${esc(I.last_filed)})</li>${I.buys.slice(0,3).map(b => `<li><b>${money(b.value)}</b> · ${esc(b.title)} ${esc(b.owner)} · ${esc(b.date)}${b.price ? ` at $${fmt(b.price,2)}` : ""}</li>`).join("")}</ul>
     <div class="chips">${chip("Quality", r.Q)}${chip("Strength", r.S)}${stagePill(r.stage)}${n(r.rmp)==null ? "" : `<span class="chip ${r.rmp>=80?"g":r.rmp<=20?"r":""}">Resid. mom. ${Math.round(r.rmp)}th pct</span>`}</div>
     ${r.good.length ? `<ul class="why">${r.good.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
