@@ -153,7 +153,8 @@ def suggested(T, Fd, ins_live, ins_bt):
 
 
 def build(tech_path="technical_latest.json", fund_path="fundamentals_latest.json",
-          bt_path="fundamentals_backtest.json", out="watchlist.html", ins_path="insiders_latest.json"):
+          bt_path="fundamentals_backtest.json", out="watchlist.html", ins_path="insiders_latest.json",
+          track_path="track_scores.json"):
     with open(tech_path) as fh:
         T = json.load(fh)
     with open(fund_path) as fh:
@@ -166,6 +167,10 @@ def build(tech_path="technical_latest.json", fund_path="fundamentals_latest.json
     if os.path.exists(ins_path):
         with open(ins_path) as fh:
             ins_live = json.load(fh)
+    track = None
+    if os.path.exists(track_path):
+        with open(track_path) as fh:
+            track = json.load(fh)
     decision = (bt or {}).get("decision") or {}
     rm_cut = decision.get("cut") if decision.get("adopt") else None
     rmtest = None
@@ -196,7 +201,7 @@ def build(tech_path="technical_latest.json", fund_path="fundamentals_latest.json
     risk.sort(key=lambda d: (d["score"] if d["score"] is not None else 99))
     sugg, ins_rule = suggested(T, Fd, ins_live, ins_bt)
     payload = {"asof": T.get("asof"), "fund_asof": Fd.get("asof"), "watch": watch[:MAX_LIST], "watch_total": len(watch),
-               "sugg": sugg[:MAX_LIST], "sugg_total": len(sugg), "insbt": ins_bt, "insrule": ins_rule,
+               "sugg": sugg[:MAX_LIST], "sugg_total": len(sugg), "insbt": ins_bt, "insrule": ins_rule, "track": track,
                "insmeta": {k: ins_live.get(k) for k in ("asof", "window", "min_value", "complete")} if ins_live else None,
                "risk": risk[:MAX_LIST], "risk_total": len(risk), "bt": bt, "market": T.get("market"), "rmtest": rmtest,
                "rules": {"q": WATCH_MIN_QUALITY, "rq": RISK_MAX_QUALITY, "flags": MAX_FLAGS, "rm": rm_cut, "rmlabel": decision.get("label")}}
@@ -310,6 +315,13 @@ ul.why.bad li::before{content:"✕";color:var(--dn)}
 ul.ins{list-style:none;margin:0;padding:8px 10px;background:var(--soft);border-radius:10px;font-size:13px;display:grid;gap:3px}
 ul.ins li b{font-weight:650}
 .inshead{font-size:12.5px;font-weight:650;color:var(--ink)}
+details.track{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+details.track summary{cursor:pointer;font-weight:600;color:var(--ink);list-style:none;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+details.track summary::-webkit-details-marker{display:none}
+details.track summary::before{content:"▸";color:var(--faint);transition:transform .2s}
+details.track[open] summary::before{transform:rotate(90deg)}
+.rmt table.keep td:last-child,.rmt table.keep th:last-child{display:table-cell}
+details.track summary span{font-weight:400;color:var(--muted);font-size:13px}
 @media (max-width:760px){.rules{grid-template-columns:1fr}}
 @media (max-width:520px){.rmt td:last-child,.rmt th:last-child{display:none}h1{font-size:20px}.facts{grid-template-columns:repeat(2,1fr)}}
 </style>
@@ -415,6 +427,17 @@ $("ins-name").textContent = PROVEN ? "Suggested buys" : "Insider buys";
     const addsNote = IDEC.insiders_add != null ? ", and the insiders must add to the filters overall and after 2019" : "";
     h += PROVEN ? `<p><span class="status g">Cleared the bar</span> The rule beat the average stock by at least ${IDEC.bar.edge}% per 3 months, in at least ${Math.round(IDEC.bar.years*100)}% of years and after 2019${IDEC.insiders_add != null ? ", and insider buying added to the filters on their own" : ""}.</p>`
                 : `<p><span class="status y">Didn't clear the bar</span> The rule needs an edge of at least ${IDEC.bar.edge}% per 3 months, positive in ${Math.round(IDEC.bar.years*100)}% of years and after 2019${addsNote}. Until then these are research ideas, not suggestions.</p>`;
+  }
+  const TR = D.track;
+  if (TR && TR.months && TR.months.length) {
+    const S3 = TR.summary && TR.summary["3M"];
+    const head = S3 ? `${S3.months} month${S3.months>1?"s":""} closed at 3 months: <b class="${S3.avg_excess>0?"good":"bad"}">${sgn(S3.avg_excess,2)}%</b> vs the equal-weight S&P 500 on average, ahead in ${S3.beat} of ${S3.months}`
+                    : `${TR.months.length} month${TR.months.length>1?"s":""} saved; first 3-month result about 3 months after ${esc(TR.since)}`;
+    const cell = x => !x || x.excess == null ? `<td class="meh">—</td>` : `<td class="${x.excess>0?"good":"bad"}">${sgn(x.excess,1)}%${x.done ? "" : ` <span class="meh">so far</span>`}</td>`;
+    h += `<details class="track"><summary>Live track record since ${esc(TR.since)} <span>${head}</span></summary>
+      <p>Each month's list is saved on the first daily run of the month and never changed afterward, then scored as an equal-weight basket against the equal-weight S&P 500 (${esc(TR.bench)}), dividends included. This is new data the rule has never seen.${TR.empty_months ? ` ${TR.empty_months} month${TR.empty_months>1?"s":""} had no picks.` : ""}</p>
+      <div class="rmt" style="border-top:0;padding-top:0"><div class="tw"><table class="num keep"><tr><th>Month</th><th>Picks</th><th>vs RSP 3M</th><th>vs RSP 6M</th></tr>
+      ${TR.months.map(r => `<tr><td title="${esc(r.picks.join(", "))}">${esc(r.month)}${r.suggested ? "" : ` <span class="meh">(research list)</span>`}</td><td>${r.n}</td>${cell(r["3M"])}${cell(r["6M"])}</tr>`).join("")}</table></div></div></details>`;
   }
   if (m && !m.complete) h += `<p class="meh">Still catching up on recent filings; the list fills in over the next daily runs.</p>`;
   if (!m) h += `<p class="meh">No insider data yet: it appears after the next Daily dashboard run.</p>`;
