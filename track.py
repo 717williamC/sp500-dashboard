@@ -53,8 +53,10 @@ def snapshot(today, tech="technical_latest.json", fund="fundamentals_latest.json
     ins_bt = (load(bt, {}) or {}).get("insider")
     picks, rule = W.suggested(T, Fd, ins_live, ins_bt)
     dec = (ins_bt or {}).get("decision") or {}
+    gate = ((ins_bt or {}).get("hold") or {}).get("gate") or {}
+    on_hold = bool(gate.get("use") and (T.get("market") or {}).get("ten") is False)
     rec["snapshots"].append({"month": month, "date": T.get("asof") or today, "rule": rule,
-                             "suggested": bool(dec.get("proven")),
+                             "suggested": bool(dec.get("proven")), "on_hold": on_hold,
                              "picks": [{"t": p["t"], "insiders": p["ins"]["insiders"], "total": p["ins"]["total"]} for p in picks]})
     with open(record, "w") as fh:
         json.dump(rec, fh, indent=1)
