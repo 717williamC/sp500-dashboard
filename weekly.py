@@ -27,13 +27,30 @@ ASSETS = [
     # ticker, name, group
     ("SPY", "US large caps (S&P 500)", "US stocks"),
     ("QQQ", "Nasdaq 100", "US stocks"),
-    ("MDY", "US mid caps", "US stocks"),
-    ("IWM", "US small caps", "US stocks"),
-    ("EFA", "Developed international", "International stocks"),
-    ("VGK", "Europe", "International stocks"),
-    ("EWJ", "Japan", "International stocks"),
-    ("EEM", "Emerging markets", "International stocks"),
-    ("MCHI", "China", "International stocks"),
+    # size x style (Russell indexes) and geography: the style box
+    ("IWD", "US large value", "Size, style & geography"),
+    ("IWB", "US large blend", "Size, style & geography"),
+    ("IWF", "US large growth", "Size, style & geography"),
+    ("IWS", "US mid value", "Size, style & geography"),
+    ("IWR", "US mid blend", "Size, style & geography"),
+    ("IWP", "US mid growth", "Size, style & geography"),
+    ("IWN", "US small value", "Size, style & geography"),
+    ("IWM", "US small blend", "Size, style & geography"),
+    ("IWO", "US small growth", "Size, style & geography"),
+    ("EFV", "Developed intl value", "Size, style & geography"),
+    ("EFA", "Developed intl blend", "Size, style & geography"),
+    ("EFG", "Developed intl growth", "Size, style & geography"),
+    ("SCZ", "Developed intl small caps", "Size, style & geography"),
+    ("EEM", "Emerging markets", "Size, style & geography"),
+    ("EEMS", "Emerging markets small caps", "Size, style & geography"),
+    ("QUAL", "Quality", "Factors"),
+    ("MTUM", "Momentum", "Factors"),
+    ("USMV", "Low volatility", "Factors"),
+    ("SCHD", "Dividend payers", "Factors"),
+    ("RSP", "Equal-weight S&P 500", "Factors"),
+    ("VGK", "Europe", "Countries & regions"),
+    ("EWJ", "Japan", "Countries & regions"),
+    ("MCHI", "China", "Countries & regions"),
     ("XLK", "Technology", "Sectors"),
     ("XLC", "Communication services", "Sectors"),
     ("XLY", "Consumer discretionary", "Sectors"),
@@ -57,19 +74,17 @@ ASSETS = [
     ("USO", "Crude oil", "Real assets"),
     ("DBC", "Broad commodities", "Real assets"),
     ("VNQ", "REITs", "Real assets"),
-    ("IWD", "Value stocks (Russell 1000 Value)", "Styles & factors"),
-    ("IWF", "Growth stocks (Russell 1000 Growth)", "Styles & factors"),
-    ("QUAL", "Quality", "Styles & factors"),
-    ("MTUM", "Momentum", "Styles & factors"),
-    ("USMV", "Low volatility", "Styles & factors"),
-    ("SCHD", "Dividend payers", "Styles & factors"),
-    ("RSP", "Equal-weight S&P 500", "Styles & factors"),
     ("UUP", "US dollar", "Currencies & crypto"),
     ("FXE", "Euro", "Currencies & crypto"),
     ("FXY", "Japanese yen", "Currencies & crypto"),
     ("BTC-USD", "Bitcoin", "Currencies & crypto"),
 ]
-GROUPS = ["US stocks", "Styles & factors", "International stocks", "Sectors", "Bonds", "Real assets", "Currencies & crypto"]
+GROUPS = ["US stocks", "Size, style & geography", "Factors", "Countries & regions", "Sectors", "Bonds", "Real assets", "Currencies & crypto"]
+STYLE_BOX = {   # rows x (value, blend, growth); None = no fund
+    "US": [("Large", ["IWD", "IWB", "IWF"]), ("Mid", ["IWS", "IWR", "IWP"]), ("Small", ["IWN", "IWM", "IWO"])],
+    "International": [("Developed", ["EFV", "EFA", "EFG"]), ("Developed small", [None, "SCZ", None]),
+                      ("Emerging", [None, "EEM", None]), ("Emerging small", [None, "EEMS", None])],
+}
 MACRO = {"^TNX": "10-year Treasury yield", "^IRX": "3-month T-bill yield", "^VIX": "VIX (expected volatility)",
          "DX-Y.NYB": "US dollar index", "CL=F": "Crude oil (front month)"}
 NAMES = {t: n for t, n, _ in ASSETS}
@@ -181,7 +196,7 @@ def report(c, ends, i):
     rotation = {"picks": [{"t": t, "n": NAMES[t], "ten": R[t]["ten"] if t in R else None} for t in picks],
                 "new": [t for t in picks if t not in ppicks], "out": [t for t in ppicks if t not in picks]}
 
-    risk_assets = [r for r in rows if r["g"] in ("US stocks", "International stocks", "Sectors", "Real assets") and r["a200"] is not None]
+    risk_assets = [r for r in rows if r["g"] in ("US stocks", "Size, style & geography", "Countries & regions", "Sectors", "Real assets") and r["a200"] is not None]
     secs = [r for r in rows if r["g"] == "Sectors" and r["a200"] is not None]
     psec = sum(bool(prev.loc[t, "a200"]) for t in SECTORS if t in prev.index and prev.loc[t, "ok200"])
     breadth = {"risk_up": sum(r["a200"] for r in risk_assets), "risk_n": len(risk_assets),
@@ -231,31 +246,45 @@ def write_summary(R, gaining, losing, rotation, breadth, tnx, curve, vix):
         if vch is not None:
             bits.append(f"the VIX {'fell' if vch < 0 else 'rose'} to {vix[0]:.1f}")
         out.append(f"{tone}: " + ", ".join(bits) + ".")
-    wk = sorted([r for r in R.values() if r["r1w"] is not None and r["g"] not in ("Sectors", "Styles & factors")], key=lambda r: -r["r1w"])
+    wk = sorted([r for r in R.values() if r["r1w"] is not None and r["g"] not in ("Sectors", "Size, style & geography", "Factors")], key=lambda r: -r["r1w"])
     sec = sorted([r for r in R.values() if r["r1w"] is not None and r["g"] == "Sectors"], key=lambda r: -r["r1w"])
     if wk and sec:
         out.append(f"Best performer: {wk[0]['n']} ({_s(wk[0]['r1w'])}); worst: {wk[-1]['n']} ({_s(wk[-1]['r1w'])}). "
                    f"Top sector: {sec[0]['n']} ({_s(sec[0]['r1w'])}); bottom: {sec[-1]['n']} ({_s(sec[-1]['r1w'])}).")
-    tilt = []
-    if iwm is not None and spy is not None and abs(iwm - spy) >= 1:
-        tilt.append(f"small caps {'beat' if iwm > spy else 'lagged'} large caps by {abs(iwm - spy):.1f} points")
-    if efa is not None and spy is not None and abs(efa - spy) >= 1:
-        tilt.append(f"international stocks {'beat' if efa > spy else 'lagged'} the US by {abs(efa - spy):.1f} points")
-    if gld is not None and abs(gld) >= 2:
-        tilt.append(f"gold {'jumped' if gld > 0 else 'fell'} {abs(gld):.1f}%")
-    if tilt:
-        out.append(tilt[0][0].upper() + "; ".join(tilt)[1:] + ".")
-    iwd, iwf, rsp = g("IWD"), g("IWF"), g("RSP")
-    fac = sorted([r for r in R.values() if r["g"] == "Styles & factors" and r["t"] not in ("IWD", "IWF", "RSP") and r["r1w"] is not None], key=lambda r: -r["r1w"])
-    if iwd is not None and iwf is not None:
-        d = iwd - iwf
-        line = (f"Style: {'Value' if d > 0 else 'Growth'} led, by {abs(d):.1f} points (Value {_s(iwd)}, Growth {_s(iwf)})" if abs(d) >= 0.3
-                else f"Style: Value and Growth were roughly even (Value {_s(iwd)}, Growth {_s(iwf)})")
+    # size & style (US style box)
+    box = [(f"{size} {st}".lower(), g(t)) for size, ts in STYLE_BOX["US"] for st, t in zip(("value", "blend", "growth"), ts) if t and g(t) is not None]
+    if len(box) >= 6:
+        best, worst = max(box, key=lambda z: z[1]), min(box, key=lambda z: z[1])
+        vg = [(g(ts[0]), g(ts[2])) for _, ts in STYLE_BOX["US"] if g(ts[0]) is not None and g(ts[2]) is not None]
+        nv = sum(v > gr for v, gr in vg)
+        line = (f"Size and style: {best[0][0].upper() + best[0][1:]} led ({_s(best[1])}) and {worst[0]} lagged ({_s(worst[1])}); "
+                + ("Value beat Growth at every size" if nv == len(vg) else "Growth beat Value at every size" if nv == 0
+                   else f"Value beat Growth at {nv} of {len(vg)} sizes"))
+        iwb = g("IWB")
+        if iwm is not None and iwb is not None:
+            line += f"; small caps {'beat' if iwm > iwb else 'lagged'} large caps by {abs(iwm - iwb):.1f} points" if abs(iwm - iwb) >= 0.3 else "; small and large caps were roughly even"
+        out.append(line + ".")
+    # geography
+    eem, scz, iwb = g("EEM"), g("SCZ"), g("IWB")
+    if efa is not None and iwb is not None:
+        line = f"Geography: developed international {_s(efa)} vs US large caps {_s(iwb)}"
+        if abs(efa - iwb) >= 0.3:
+            line += f" ({'international' if efa > iwb else 'the US'} ahead by {abs(efa - iwb):.1f} points)"
+        if eem is not None:
+            line += f"; emerging markets {_s(eem)}"
+        if scz is not None:
+            line += f"; international small caps {_s(scz)}"
+        out.append(line + ".")
+    # factors
+    rsp = g("RSP")
+    fac = sorted([r for r in R.values() if r["g"] == "Factors" and r["t"] != "RSP" and r["r1w"] is not None], key=lambda r: -r["r1w"])
+    if len(fac) >= 2:
+        line = f"Factors: strongest {fac[0]['n']} ({_s(fac[0]['r1w'])}), weakest {fac[-1]['n']} ({_s(fac[-1]['r1w'])})"
         if rsp is not None and spy is not None and abs(rsp - spy) >= 0.5:
             line += f"; the average stock (equal-weight S&P 500) {'beat' if rsp > spy else 'lagged'} the regular S&P 500 by {abs(rsp - spy):.1f} points"
-        if len(fac) >= 2:
-            line += f"; strongest factor: {fac[0]['n']} ({_s(fac[0]['r1w'])}), weakest: {fac[-1]['n']} ({_s(fac[-1]['r1w'])})"
         out.append(line + ".")
+    if gld is not None and abs(gld) >= 2:
+        out.append(f"Gold {'jumped' if gld > 0 else 'fell'} {abs(gld):.1f}% this week.")
     up = [z["n"] for z in gaining if any("crossed above" in w for w in z["why"])]
     dn = [z["n"] for z in losing if any("fell below" in w for w in z["why"])]
     if up or dn:
@@ -302,7 +331,7 @@ def build(out="weekly.html", js="weekly_latest.json", close=None, today=None):
         print("Downloading ETFs and market gauges...")
         close = download()
     reports, asof = build_reports(close, today=today)
-    payload = {"asof": asof, "reports": reports, "groups": GROUPS}
+    payload = {"asof": asof, "reports": reports, "groups": GROUPS, "box": STYLE_BOX}
     with open(out, "w", encoding="utf-8") as fh:
         fh.write(PAGE.replace("__DATA__", json.dumps(payload, default=str).replace("</", "<\\/")))
     with open(js, "w") as fh:
@@ -407,8 +436,22 @@ tr.gh td{background:var(--soft);font-size:11px;text-transform:uppercase;letter-s
 td .sm{color:var(--muted);font-size:12px;margin-left:6px}
 .pill{font-size:11.5px;font-weight:650;border-radius:99px;padding:1px 8px}
 .pill.g{background:var(--up-bg);color:var(--up)} .pill.r{background:var(--dn-bg);color:var(--dn)}
+.sbhead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.seg{display:inline-flex;background:var(--soft);border:1px solid var(--line);border-radius:99px;padding:3px}
+.seg button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:12.5px;font-weight:600;padding:4px 11px;border-radius:99px;cursor:pointer}
+.seg button.on{background:var(--accent);color:var(--accent-ink)}
+.boxes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:6px}
+.sbox h3{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--faint);margin:0 0 6px;font-weight:650}
+.grid{display:grid;grid-template-columns:minmax(0,92px) repeat(3,minmax(0,1fr));gap:4px}
+.ch{font-size:11.5px;color:var(--muted);text-align:center;font-weight:600;padding-bottom:2px}
+.rh{font-size:12.5px;color:var(--muted);display:flex;align-items:center;line-height:1.2}
+.bx{border-radius:8px;padding:8px 6px;text-align:center;min-height:52px;display:flex;flex-direction:column;justify-content:center;gap:1px;border:1px solid var(--line)}
+.bx b{font-size:14px;color:var(--ink)}
+.bx span{font-size:11px;color:var(--muted)}
+.bx i{font-style:normal;font-size:10px}
+.bx.empty{background:transparent;border:1px dashed var(--line)}
 .foot{color:var(--muted);font-size:12.5px;line-height:1.6;margin-top:8px}
-@media (max-width:760px){.two{grid-template-columns:minmax(0,1fr)}.gauges{grid-template-columns:repeat(2,minmax(0,1fr))}.brow{grid-template-columns:minmax(0,120px) minmax(0,1fr) 54px}.brow .lb span{display:none}h1{font-size:22px}.card{padding:16px}}
+@media (max-width:760px){.boxes{grid-template-columns:minmax(0,1fr)}.two{grid-template-columns:minmax(0,1fr)}.gauges{grid-template-columns:repeat(2,minmax(0,1fr))}.brow{grid-template-columns:minmax(0,120px) minmax(0,1fr) 54px}.brow .lb span{display:none}h1{font-size:22px}.card{padding:16px}}
 </style>
 </head>
 <body>
@@ -465,6 +508,23 @@ function bars(rows){
   }).join("")}</div>`;
 }
 
+let boxP = "r1w";
+function styleBoxes(rows){
+  const by = Object.fromEntries(rows.map(r => [r.t, r]));
+  const vals = Object.values(D.box).flatMap(g => g.flatMap(([, ts]) => ts)).filter(t => t && by[t] && n(by[t][boxP]) != null).map(t => Math.abs(by[t][boxP]));
+  const max = Math.max(1, ...vals);
+  const cell = t => {
+    if (!t) return `<div class="bx empty"></div>`;
+    const r = by[t]; const v = r ? n(r[boxP]) : null;
+    const a = v == null ? 0 : Math.min(1, Math.abs(v) / max);
+    const bg = v == null ? "var(--soft)" : `color-mix(in srgb, ${v >= 0 ? "var(--bar-up)" : "var(--bar-dn)"} ${Math.round(8 + a * 42)}%, var(--panel))`;
+    const tr = r && r.a200 != null ? (r.a200 ? "▲" : "▼") : "";
+    return `<div class="bx" style="background:${bg}" title="${esc(r ? r.n : t)}: ${sgn(v)}%${r && r.a200 != null ? (r.a200 ? " · above" : " · below") + " its 200-day" : ""}"><b class="num">${sgn(v)}%</b><span>${esc(t)} <i>${tr}</i></span></div>`;
+  };
+  return Object.entries(D.box).map(([name, grid]) => `<div class="sbox"><h3>${esc(name)}</h3>
+    <div class="grid"><div></div><div class="ch">Value</div><div class="ch">Blend</div><div class="ch">Growth</div>
+    ${grid.map(([lab, ts]) => `<div class="rh">${esc(lab)}</div>${ts.map(cell).join("")}`).join("")}</div></div>`).join("");
+}
 let sortK = null, sortDir = -1;
 function table(rows){
   const cols = [["r1w","1 week"],["r4w","1 month"],["r13w","3 months"],["r12m","12 months"],["rank","Momentum rank"],["a200","200-day"],["ten","10-month"]];
@@ -491,6 +551,9 @@ function draw(i){
   const b = R.breadth;
   $("body").innerHTML = `
   <section class="card brief"><h2>The week in brief</h2><ol>${R.summary.map(s => `<li>${esc(s)}</li>`).join("")}</ol></section>
+  <section class="card"><div class="sbhead"><div><h2>Size, style and geography</h2><p class="note">Returns for each box. Shading shows how strong the move was; ▲ means above its 200-day average, ▼ below.</p></div>
+    <div class="seg" role="group" aria-label="Period">${[["r1w","1W"],["r4w","1M"],["r13w","3M"],["r12m","12M"]].map(([k,l]) => `<button data-p="${k}" class="${k===boxP?"on":""}">${l}</button>`).join("")}</div></div>
+    <div class="boxes" id="boxes">${styleBoxes(R.rows)}</div></section>
   <div class="two rowgap">
     <section class="card"><h2><span class="dot g"></span>Gaining strength</h2><p class="note">Crossed above a trend line or moved into the top ${R.topn} by momentum.</p>${list(R.gaining, true, "Nothing turned up this week.")}</section>
     <section class="card"><h2><span class="dot r"></span>On the way out</h2><p class="note">Fell below a trend line or dropped out of the top ${R.topn}.</p>${list(R.losing, true, "Nothing broke down this week.")}</section>
@@ -507,6 +570,10 @@ function draw(i){
   <section class="card"><h2>This week's moves by asset class</h2><p class="note">Price change from the previous Friday. Biggest gain: ${esc(R.movers.up[0] ? R.movers.up[0].n : "—")}; biggest drop: ${esc(R.movers.down[0] ? R.movers.down[0].n : "—")}. A single week says little about what comes next.</p>${bars(R.rows)}</section>
   <section class="card"><h2>Every asset</h2><p class="note">Tap a column to sort; tap "Asset" to regroup. "new" means it crossed this week.</p><div id="tbl">${table(R.rows)}</div></section>`;
   bindSort();
+  document.querySelectorAll(".seg button").forEach(b => b.onclick = () => {
+    boxP = b.dataset.p; document.querySelectorAll(".seg button").forEach(x => x.classList.toggle("on", x === b));
+    $("boxes").innerHTML = styleBoxes(D.reports[cur].rows);
+  });
 }
 function bindSort(){
   document.querySelectorAll("#tbl th").forEach(th => th.onclick = () => {
