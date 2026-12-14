@@ -68,7 +68,20 @@ jobs:
         run: python watchlist.py
       - name: Build the weekly report
         continue-on-error: true
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: python weekly.py
+      - name: Save the weekly news summary (once a week)
+        continue-on-error: true
+        run: |
+          if [ -f weekly_news.json ] && [ -n "$(git status --porcelain weekly_news.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
+            git add weekly_news.json
+            git commit -m "Weekly report: save this week's news summary"
+            git pull --rebase --autostash && git push
+          fi
       - name: Prepare the website
         run: |
           mkdir -p site
