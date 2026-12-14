@@ -25,9 +25,13 @@ import pandas as pd
 
 ASSETS = [
     # ticker, name, group
-    ("SPY", "US large caps (S&P 500)", "US stocks"),
-    ("QQQ", "Nasdaq 100", "US stocks"),
+    ("^DJI", "Dow Jones Industrial Average", "US stocks"),
+    ("^IXIC", "Nasdaq Composite", "US stocks"),
+    ("^GSPC", "S&P 500", "US stocks"),
+    ("^RUT", "Russell 2000", "US stocks"),
     # size x style (Russell indexes) and geography: the style box
+    ("SPY", "S&P 500 fund", "Size, style & geography"),
+    ("QQQ", "Nasdaq 100 fund", "Size, style & geography"),
     ("IWD", "US large value", "Size, style & geography"),
     ("IWB", "US large blend", "Size, style & geography"),
     ("IWF", "US large growth", "Size, style & geography"),
@@ -42,7 +46,6 @@ ASSETS = [
     ("EFG", "Developed intl growth", "Size, style & geography"),
     ("SCZ", "Developed intl small caps", "Size, style & geography"),
     ("EEM", "Emerging markets", "Size, style & geography"),
-    ("EEMS", "Emerging markets small caps", "Size, style & geography"),
     ("QUAL", "Quality", "Factors"),
     ("MTUM", "Momentum", "Factors"),
     ("USMV", "Low volatility", "Factors"),
@@ -83,11 +86,12 @@ GROUPS = ["US stocks", "Size, style & geography", "Factors", "Countries & region
 STYLE_BOX = {   # rows x (value, blend, growth); None = no fund
     "US": [("Large", ["IWD", "IWB", "IWF"]), ("Mid", ["IWS", "IWR", "IWP"]), ("Small", ["IWN", "IWM", "IWO"])],
     "International": [("Developed", ["EFV", "EFA", "EFG"]), ("Developed small", [None, "SCZ", None]),
-                      ("Emerging", [None, "EEM", None]), ("Emerging small", [None, "EEMS", None])],
+                      ("Emerging", [None, "EEM", None])],
 }
 MACRO = {"^TNX": "10-year Treasury yield", "^IRX": "3-month T-bill yield", "^VIX": "VIX (expected volatility)",
          "DX-Y.NYB": "US dollar index", "CL=F": "Crude oil (front month)"}
 NAMES = {t: n for t, n, _ in ASSETS}
+SYMBOL = {"^DJI": "DOW", "^IXIC": "NASDAQ", "^GSPC": "S&P 500", "^RUT": "R2000"}   # short labels for index tickers
 GROUP_OF = {t: g for t, _, g in ASSETS}
 SECTORS = [t for t, _, g in ASSETS if g == "Sectors"]
 WEEKS = 52
@@ -162,7 +166,7 @@ def report(c, ends, i):
             continue
         x, p = cur.loc[t], prev.loc[t]
         cross = lambda k, ok: 0 if not (x[ok] and p[ok]) else (1 if x[k] and not p[k] else -1 if p[k] and not x[k] else 0)
-        rows.append({"t": t, "n": name, "g": grp, "r1w": _pct(x.r1w, 2), "r4w": _pct(x.r4w), "r13w": _pct(x.r13w),
+        rows.append({"t": t, "s": SYMBOL.get(t, t), "n": name, "g": grp, "r1w": _pct(x.r1w, 2), "r4w": _pct(x.r4w), "r13w": _pct(x.r13w),
                      "r12m": _pct(x.r12m), "score": _pct(x.score), "rank": int(rank[t]) if t in rank else None,
                      "prank": int(prank[t]) if t in prank else None,
                      "a200": bool(x.a200) if x.ok200 else None, "ten": bool(x.ten) if x.okten else None,
@@ -179,8 +183,8 @@ def report(c, ends, i):
         if r["rank"] and r["prank"]:
             if r["rank"] <= topn < r["prank"]: why_up.append(f"moved into the top {topn} by momentum (#{r['prank']} → #{r['rank']})")
             if r["prank"] <= topn < r["rank"]: why_dn.append(f"dropped out of the top {topn} by momentum (#{r['prank']} → #{r['rank']})")
-        if why_up: gaining.append({"t": r["t"], "n": r["n"], "why": why_up, "r1w": r["r1w"]})
-        if why_dn: losing.append({"t": r["t"], "n": r["n"], "why": why_dn, "r1w": r["r1w"]})
+        if why_up: gaining.append({"t": r["t"], "s": r["s"], "n": r["n"], "why": why_up, "r1w": r["r1w"]})
+        if why_dn: losing.append({"t": r["t"], "s": r["s"], "n": r["n"], "why": why_dn, "r1w": r["r1w"]})
     gaining.sort(key=lambda z: -len(z["why"])); losing.sort(key=lambda z: -len(z["why"]))
 
     ranked = sorted([r for r in rows if r["rank"]], key=lambda r: r["rank"])
@@ -490,9 +494,9 @@ if (!D.reports.length) { $("body").innerHTML = `<div class="card empty">No compl
 $("wk").innerHTML = D.reports.map((r, i) => `<option value="${i}">Week ending ${esc(day(r.week))}${i===0?" (latest)":""}</option>`).join("");
 $("wk").onchange = () => draw(+$("wk").value);
 
-const item = (z, showWhy) => `<li><span class="tk">${esc(z.t)}</span><span class="nm">${esc(z.n)}</span><span class="chg num ${cls(z.r1w)}">${sgn(z.r1w)}%</span>${showWhy ? `<span class="why">${esc(z.why.join("; "))}</span>` : ""}</li>`;
+const item = (z, showWhy) => `<li><span class="tk">${esc(z.s || z.t)}</span><span class="nm">${esc(z.n)}</span><span class="chg num ${cls(z.r1w)}">${sgn(z.r1w)}%</span>${showWhy ? `<span class="why">${esc(z.why.join("; "))}</span>` : ""}</li>`;
 const list = (arr, showWhy, none) => arr.length ? `<ul class="items">${arr.map(z => item(z, showWhy)).join("")}</ul>` : `<div class="empty">${none}</div>`;
-const lead = (arr, none) => arr.length ? `<ul class="items">${arr.map(r => `<li><span class="tk">${esc(r.t)}</span><span class="nm">${esc(r.n)}</span><span class="chg num ${cls(r.r12m)}" title="12-month return">${sgn(r.r12m)}%</span><span class="why">#${r.rank} by momentum · 3-month ${sgn(r.r13w)}%</span></li>`).join("")}</ul>` : `<div class="empty">${none}</div>`;
+const lead = (arr, none) => arr.length ? `<ul class="items">${arr.map(r => `<li><span class="tk">${esc(r.s || r.t)}</span><span class="nm">${esc(r.n)}</span><span class="chg num ${cls(r.r12m)}" title="12-month return">${sgn(r.r12m)}%</span><span class="why">#${r.rank} by momentum · 3-month ${sgn(r.r13w)}%</span></li>`).join("")}</ul>` : `<div class="empty">${none}</div>`;
 
 function bars(rows){
   const max = Math.max(1, ...rows.map(r => Math.abs(n(r.r1w) || 0)));
@@ -502,7 +506,7 @@ function bars(rows){
     return `<div class="bgrp"><h3>${esc(g)}</h3>${rs.map(r => {
       const w = Math.abs(r.r1w) / max * 50;
       return `<div class="brow" title="${esc(r.n)}: ${sgn(r.r1w,2)}% this week">
-        <div class="lb"><b>${esc(r.t)}</b><span>${esc(r.n)}</span></div>
+        <div class="lb"><b>${esc(r.s || r.t)}</b><span>${esc(r.n)}</span></div>
         <div class="track"><div class="bar ${r.r1w >= 0 ? "u" : "d"}" style="width:${w.toFixed(2)}%"></div></div>
         <div class="v num ${cls(r.r1w)}">${sgn(r.r1w)}%</div></div>`; }).join("")}</div>`;
   }).join("")}</div>`;
@@ -529,7 +533,7 @@ let sortK = null, sortDir = -1;
 function table(rows){
   const cols = [["r1w","1 week"],["r4w","1 month"],["r13w","3 months"],["r12m","12 months"],["rank","Momentum rank"],["a200","200-day"],["ten","10-month"]];
   const trend = (v, x) => v == null ? `<span class="meh">—</span>` : `<span class="pill ${v?"g":"r"}">${v?"Above":"Below"}${x?" · new":""}</span>`;
-  const body = rs => rs.map(r => `<tr><td><b>${esc(r.t)}</b><span class="sm">${esc(r.n)}</span></td>
+  const body = rs => rs.map(r => `<tr><td><b>${esc(r.s || r.t)}</b><span class="sm">${esc(r.n)}</span></td>
       ${["r1w","r4w","r13w","r12m"].map(k => `<td class="num ${cls(r[k])}">${sgn(r[k])}%</td>`).join("")}
       <td class="num">${r.rank ?? "—"}${r.rank && r.prank && r.rank !== r.prank ? `<span class="sm ${r.rank < r.prank ? "good" : "bad"}">${r.rank < r.prank ? "▲" : "▼"}${Math.abs(r.prank - r.rank)}</span>` : ""}</td>
       <td>${trend(r.a200, r.x200)}</td><td>${trend(r.ten, r.xten)}</td></tr>`).join("");
