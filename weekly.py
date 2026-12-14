@@ -19,6 +19,7 @@ Output: weekly.html (and weekly_latest.json)
 
 import json
 import os
+import time
 
 import numpy as np
 import pandas as pd
@@ -226,9 +227,10 @@ def report(c, ends, i):
         macro.append({"k": "Crude oil", "v": f"${oil[0]:.2f}", "ch": round(float(oil[0] / oil[1] - 1) * 100, 1), "u": "%"})
 
     summary = write_summary(R, gaining, losing, rotation, breadth, tnx, (curve, curve_p), vix)
+    sig = signals(R, rotation, breadth, vix[0], curve)
     return {"week": d.strftime("%Y-%m-%d"), "prev": dp.strftime("%Y-%m-%d"), "summary": summary, "gaining": gaining,
             "losing": losing, "leaders": leaders, "laggards": laggards, "movers": movers, "rotation": rotation,
-            "breadth": breadth, "macro": macro, "rows": rows, "topn": topn, "n": n}
+            "breadth": breadth, "macro": macro, "rows": rows, "topn": topn, "n": n, "signals": sig}
 
 
 def _s(v, d=1):
@@ -322,6 +324,220 @@ def write_summary(R, gaining, losing, rotation, breadth, tnx, curve, vix):
     return out
 
 
+# ---------------------------------------------------------------- what the signals say (rules, not forecasts)
+def signals(R, rotation, breadth, vix, curve):
+    spy = R.get("SPY", {})
+    ten, a200 = spy.get("ten"), spy.get("a200")
+    b = breadth
+    share = b["sec_up"] / b["sec_n"] if b["sec_n"] else None
+    lines = []
+    if ten is None:
+        return None
+    trend = ("healthy", "g", "The S&P 500 is above its 10-month and 200-day averages.") if ten and a200 else \
+            ("broken", "r", "The S&P 500 is below its 10-month and 200-day averages.") if not ten and not a200 else \
+            ("mixed", "y", f"The S&P 500 is {'above' if ten else 'below'} its 10-month average and {'above' if a200 else 'below'} its 200-day.")
+    lines.append({"k": "Trend", "v": trend[0].capitalize(), "tone": trend[1], "why": trend[2] + " This is the rule from your ETF backtest that halved drawdowns."})
+    if share is not None:
+        tone = "g" if share >= 0.55 else "r" if share < 0.35 else "y"
+        lines.append({"k": "Breadth", "v": f"{b['sec_up']} of {b['sec_n']} sectors in uptrends", "tone": tone,
+                      "why": "Broad participation makes a rally sturdier; a narrow one leans on a few sectors." })
+    if rotation["picks"]:
+        lines.append({"k": "Leadership", "v": ", ".join(p["n"] for p in rotation["picks"]), "tone": "",
+                      "why": "Top 3 sectors by momentum (average of 3, 6 and 12-month returns): the sector rotation rule."})
+    box = [(t, R[t]) for t in ("IWD", "IWB", "IWF", "IWS", "IWR", "IWP", "IWN", "IWM", "IWO") if t in R and R[t].get("r13w") is not None]
+    if box:
+        t, r = max(box, key=lambda z: z[1]["r13w"])
+        lines.append({"k": "Style leader (3 months)", "v": f"{r['n'].replace('US ', '').capitalize()} ({r['r13w']:+.1f}%)", "tone": "", "why": "Which corner of the US style box has the strongest 3-month return."})
+    stk, bnd = R.get("SPY", {}).get("r13w"), R.get("IEF", {}).get("r13w")
+    if stk is not None and bnd is not None:
+        lines.append({"k": "Stocks vs bonds (3 months)", "v": f"Stocks {stk:+.1f}%, Treasuries {bnd:+.1f}%", "tone": "g" if stk > bnd else "y", "why": "Which asset has the stronger recent trend."})
+    ctx = []
+    if pd.notna(vix):
+        ctx.append(f"VIX {vix:.1f} ({'calm' if vix < 15 else 'elevated' if vix >= 25 else 'normal'})")
+    cv = curve[0] if isinstance(curve, tuple) else curve
+    if cv is not None and pd.notna(cv):
+        ctx.append(f"yield curve {'inverted' if cv < 0 else 'positive'} ({cv * 100:+.0f} bp)")
+    if ctx:
+        lines.append({"k": "Risk gauges", "v": "; ".join(ctx), "tone": "", "why": "Context only: these were not backtested as signals."})
+    if trend[0] == "healthy":
+        stance = ("Trend healthy and broad: the rules say stay invested." if share is not None and share >= 0.55
+                  else "Trend healthy but narrow: the rules say stay invested, with fewer sectors carrying the market.")
+    elif trend[0] == "broken":
+        stance = "Trend broken: the trend rule says reduce stock exposure (cash or short-term bonds) until the S&P 500 is back above its 10-month average."
+    else:
+        stance = "Mixed signals: no clear trend call; the 10-month rule decides at month-end."
+    if rotation["picks"] and trend[0] != "broken":
+        stance += " Sector tilt: " + ", ".join(p["n"] for p in rotation["picks"]) + "."
+    return {"stance": stance, "tone": trend[1], "lines": lines}
+
+
+# ---------------------------------------------------------------- economic data (FRED, official releases)
+FRED_SERIES = [  # id, label, how to show it
+    ("CPIAUCSL", "CPI inflation", "mm_yy"),
+    ("CPILFESL", "Core CPI (excl. food and energy)", "mm_yy"),
+    ("PCEPILFE", "Core PCE inflation (the Fed's preferred gauge)", "mm_yy"),
+    ("PAYEMS", "Nonfarm payrolls", "jobs"),
+    ("UNRATE", "Unemployment rate", "level"),
+    ("RSAFS", "Retail sales", "mm"),
+    ("A191RL1Q225SBEA", "GDP growth (annualized)", "level"),
+    ("ICSA", "Initial jobless claims", "claims"),
+]
+
+
+def fred_history(key, start):
+    """Every published version of each series since `start`, so each week shows what was actually released then."""
+    import requests
+    out = {}
+    obs_start = (pd.Timestamp(start) - pd.DateOffset(months=16)).strftime("%Y-%m-%d")
+    rt_start = (pd.Timestamp(start) - pd.Timedelta(days=10)).strftime("%Y-%m-%d")
+    for sid, _, _ in FRED_SERIES + [("DFEDTARU", "", ""), ("DFEDTARL", "", "")]:
+        try:
+            params = {"series_id": sid, "api_key": key, "file_type": "json", "observation_start": obs_start}
+            if sid not in ("DFEDTARU", "DFEDTARL"):          # the Fed's target only needs today's version
+                params.update({"realtime_start": rt_start, "realtime_end": "9999-12-31"})
+            r = requests.get("https://api.stlouisfed.org/fred/series/observations", timeout=60, params=params)
+            if r.status_code != 200:
+                print(f"  FRED {sid}: HTTP {r.status_code}")
+                continue
+            df = pd.DataFrame(r.json().get("observations", []))
+            if not len(df):
+                continue
+            df["value"] = pd.to_numeric(df["value"], errors="coerce")
+            for c in ("date", "realtime_start"):
+                df[c] = pd.to_datetime(df[c])
+            df["realtime_end"] = pd.to_datetime(df["realtime_end"].replace("9999-12-31", "2262-01-01"))
+            out[sid] = df.dropna(subset=["value"])
+            time.sleep(0.5)
+        except Exception as e:  # noqa: BLE001
+            print(f"  FRED {sid} skipped ({e})")
+    return out
+
+
+def _asof(df, period, when):
+    m = df[(df["date"] == period) & (df["realtime_start"] <= when) & (df["realtime_end"] >= when)]
+    return float(m["value"].iloc[-1]) if len(m) else None
+
+
+def econ_for_week(hist, week_end):
+    """Official data first released during the week (Monday to the week's last trading day)."""
+    end = pd.Timestamp(week_end).normalize()
+    start = end - pd.Timedelta(days=end.weekday())
+    out = []
+    for sid, label, kind in FRED_SERIES:
+        df = hist.get(sid)
+        if df is None:
+            continue
+        first = df.groupby("date")["realtime_start"].min()
+        released = first[(first >= start) & (first <= end + pd.Timedelta(days=1))]
+        dates = sorted(df["date"].unique())
+        for period, rel in released.items():
+            i = dates.index(period)
+            p1 = dates[i - 1] if i >= 1 else None
+            p2 = dates[i - 2] if i >= 2 else None
+            v, v1 = _asof(df, period, rel), _asof(df, p1, rel) if p1 is not None else None
+            v2 = _asof(df, p2, rel) if p2 is not None else None
+            per = pd.Timestamp(period)
+            plab = (f"Q{(per.month - 1) // 3 + 1} {per.year}" if sid.startswith("A191") else
+                    f"week ending {(per + pd.Timedelta(days=0)).strftime('%b %-d')}" if sid == "ICSA" else per.strftime("%b %Y"))
+            if v is None:
+                continue
+            if kind == "mm_yy":
+                yy_p = per - pd.DateOffset(years=1)
+                vy = _asof(df, yy_p, rel)
+                txt = f"{(v / v1 - 1) * 100:+.1f}% month over month" if v1 else ""
+                if vy:
+                    txt += f", {(v / vy - 1) * 100:+.1f}% year over year"
+                if v1 and v2:
+                    txt += f" (prior month {(v1 / v2 - 1) * 100:+.1f}%)"
+            elif kind == "mm":
+                txt = f"{(v / v1 - 1) * 100:+.1f}% month over month" + (f" (prior month {(v1 / v2 - 1) * 100:+.1f}%)" if v1 and v2 else "") if v1 else f"{v:,.0f}"
+            elif kind == "jobs":
+                txt = f"{(v - v1):+,.0f}K jobs" + (f" (prior month {(v1 - v2):+,.0f}K)" if v1 is not None and v2 is not None else "") if v1 is not None else ""
+            elif kind == "claims":
+                txt = f"{v / 1000:,.0f}K" + (f" (prior week {v1 / 1000:,.0f}K)" if v1 else "")
+            else:
+                txt = f"{v:.1f}%" + (f" (prior {v1:.1f}%)" if v1 is not None else "")
+            out.append({"d": str(pd.Timestamp(rel).date()), "name": f"{label}, {plab}", "text": txt})
+    up, lo = hist.get("DFEDTARU"), hist.get("DFEDTARL")
+    if up is not None and lo is not None:
+        def lvl(df, d):
+            x = df[df["date"] <= d]
+            return float(x["value"].iloc[-1]) if len(x) else None
+        a, b = lvl(up, start - pd.Timedelta(days=1)), lvl(up, end)
+        if a is not None and b is not None and abs(b - a) > 1e-9:
+            chg = up[(up["date"] >= start) & (up["date"] <= end) & ((up["value"] - a).abs() > 1e-9)]["date"]
+            out.append({"d": str((chg.min() if len(chg) else end).date()), "name": "Federal Reserve", "text":
+                        f"{'raised' if b > a else 'cut'} its rate target by {abs(b - a) * 100:.0f} bp to {lvl(lo, end):.2f}–{b:.2f}%"})
+    return sorted(out, key=lambda z: z["d"])
+
+
+# ---------------------------------------------------------------- what moved markets (AI news summary, once a week)
+NEWS_FILE = "weekly_news.json"
+NEWS_MODEL = "claude-sonnet-5-5"
+
+
+def news_summary(key, rep, econ):
+    """Ask Claude to search the week's financial news and summarize the market-moving events, with sources.
+    Only sources that came back from the search are kept; an event without one is dropped."""
+    import re
+    import requests
+    end = pd.Timestamp(rep["week"])
+    start = end - pd.Timedelta(days=end.weekday())
+    facts = "\n".join("- " + x for x in rep["summary"][:6])
+    econ_txt = "\n".join(f"- {e['d']}: {e['name']}: {e['text']}" for e in econ) or "- (none)"
+    prompt = f"""You are writing the "What moved markets" section of a weekly market report for the week of {start:%B %-d} to {end:%B %-d, %Y}.
+
+Measured facts for the week (already verified; do not restate them as news):
+{facts}
+
+Official economic data released this week:
+{econ_txt}
+
+Search reputable financial news (Reuters, AP, CNBC, Bloomberg, WSJ, Financial Times, MarketWatch, Barron's, federalreserve.gov) for what actually happened in markets during this exact week. Then write 3 to 6 events that moved or likely influenced US and global markets: central bank decisions and speeches, economic data surprises, major earnings, policy or geopolitical news, big company news.
+
+Rules:
+- Only events from {start:%B %-d} to {end:%B %-d, %Y}. Skip anything you cannot confirm happened that week.
+- Say what happened, plainly. Only say it moved markets if a source says so; never invent causes or numbers.
+- No predictions and no investment advice.
+- Each event needs at least one source URL from your search results.
+
+Reply with ONLY this JSON, no other text:
+{{"events": [{{"title": "short headline", "text": "one or two plain-English sentences", "sources": ["https://..."]}}]}}"""
+    r = requests.post("https://api.anthropic.com/v1/messages", timeout=300, headers={
+        "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
+        json={"model": NEWS_MODEL, "max_tokens": 3000, "messages": [{"role": "user", "content": prompt}],
+              "tools": [{"type": "web_search_20250305", "name": "web_search", "max_uses": 6}]})
+    if r.status_code != 200:
+        print(f"  News summary: API error {r.status_code}: {r.text[:200]}")
+        return None
+    content = r.json().get("content", [])
+    seen = {}
+    for blk in content:
+        if blk.get("type") == "web_search_tool_result" and isinstance(blk.get("content"), list):
+            for res in blk["content"]:
+                if res.get("url"):
+                    seen[res["url"]] = res.get("title") or res["url"]
+    text = "".join(b.get("text", "") for b in content if b.get("type") == "text")
+    m = re.search(r"\{.*\}", text, flags=re.S)
+    if not m:
+        print("  News summary: no JSON in the reply")
+        return None
+    try:
+        data = json.loads(m.group(0))
+    except json.JSONDecodeError:
+        print("  News summary: could not read the reply")
+        return None
+    events = []
+    for e in data.get("events", [])[:6]:
+        src = [{"url": u, "title": seen[u]} for u in e.get("sources", []) if u in seen][:3]
+        if src and e.get("title") and e.get("text"):
+            events.append({"title": str(e["title"])[:120], "text": str(e["text"])[:400], "sources": src})
+    if not events:
+        print("  News summary: no events with verifiable sources")
+        return None
+    return {"events": events, "model": NEWS_MODEL, "made": str(pd.Timestamp.now(tz="America/New_York").date())}
+
+
 def build_reports(close, weeks=WEEKS, today=None):
     c = prepare(close)
     ends = week_ends(c.index, today)
@@ -335,6 +551,36 @@ def build(out="weekly.html", js="weekly_latest.json", close=None, today=None):
         print("Downloading ETFs and market gauges...")
         close = download()
     reports, asof = build_reports(close, today=today)
+    fred_key = os.environ.get("FRED_API_KEY", "").strip()
+    if fred_key and reports:
+        print("Downloading economic releases from FRED...")
+        try:
+            hist = fred_history(fred_key, reports[-1]["week"])
+            for rep in reports:
+                rep["econ"] = econ_for_week(hist, rep["week"])
+        except Exception as e:  # noqa: BLE001
+            print(f"  Economic data skipped ({e})")
+    news = {}
+    if os.path.exists(NEWS_FILE):
+        try:
+            with open(NEWS_FILE) as fh:
+                news = json.load(fh)
+        except Exception:  # noqa: BLE001
+            news = {}
+    ai_key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+    if ai_key and reports and reports[0]["week"] not in news:
+        print(f"Writing the news summary for the week ending {reports[0]['week']}...")
+        try:
+            n = news_summary(ai_key, reports[0], reports[0].get("econ", []))
+            if n:
+                news[reports[0]["week"]] = n
+                with open(NEWS_FILE, "w") as fh:
+                    json.dump(news, fh, indent=1)
+                print(f"  {len(n['events'])} events saved to {NEWS_FILE}")
+        except Exception as e:  # noqa: BLE001
+            print(f"  News summary skipped ({e})")
+    for rep in reports:
+        rep["news"] = news.get(rep["week"])
     payload = {"asof": asof, "reports": reports, "groups": GROUPS, "box": STYLE_BOX}
     with open(out, "w", encoding="utf-8") as fh:
         fh.write(PAGE.replace("__DATA__", json.dumps(payload, default=str).replace("</", "<\\/")))
@@ -440,6 +686,24 @@ tr.gh td{background:var(--soft);font-size:11px;text-transform:uppercase;letter-s
 td .sm{color:var(--muted);font-size:12px;margin-left:6px}
 .pill{font-size:11.5px;font-weight:650;border-radius:99px;padding:1px 8px}
 .pill.g{background:var(--up-bg);color:var(--up)} .pill.r{background:var(--dn-bg);color:var(--dn)}
+ul.news,ul.econ,ul.sigs{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+ul.news li b{font-size:14.5px}
+ul.news li p{margin:2px 0 3px;font-size:14px;line-height:1.55}
+.src{font-size:12px}
+.src a{color:var(--accent);text-decoration:none}
+.src a:hover{text-decoration:underline}
+ul.econ{gap:8px}
+ul.econ li{display:grid;grid-template-columns:88px minmax(0,1fr);gap:10px;font-size:14px;line-height:1.5}
+.ed{color:var(--muted);font-size:12.5px;padding-top:1px}
+.sig{border-left:4px solid var(--line)}
+.sig.g{border-left-color:var(--up)} .sig.r{border-left-color:var(--dn)} .sig.y{border-left-color:var(--warn)}
+.stance{font-size:15.5px;font-weight:600;line-height:1.5;margin:4px 0 14px}
+ul.sigs{gap:10px}
+ul.sigs li{display:grid;grid-template-columns:minmax(0,170px) minmax(0,1fr);gap:2px 12px;font-size:14px}
+.sk{color:var(--muted);font-size:13px}
+.sv{font-weight:600}
+.sv.g{color:var(--up)} .sv.r{color:var(--dn)} .sv.y{color:var(--warn)}
+.sw{grid-column:2;color:var(--muted);font-size:12.5px}
 .sbhead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
 .seg{display:inline-flex;background:var(--soft);border:1px solid var(--line);border-radius:99px;padding:3px}
 .seg button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:12.5px;font-weight:600;padding:4px 11px;border-radius:99px;cursor:pointer}
@@ -455,7 +719,7 @@ td .sm{color:var(--muted);font-size:12px;margin-left:6px}
 .bx i{font-style:normal;font-size:10px}
 .bx.empty{background:transparent;border:1px dashed var(--line)}
 .foot{color:var(--muted);font-size:12.5px;line-height:1.6;margin-top:8px}
-@media (max-width:760px){.boxes{grid-template-columns:minmax(0,1fr)}.two{grid-template-columns:minmax(0,1fr)}.gauges{grid-template-columns:repeat(2,minmax(0,1fr))}.brow{grid-template-columns:minmax(0,120px) minmax(0,1fr) 54px}.brow .lb span{display:none}h1{font-size:22px}.card{padding:16px}}
+@media (max-width:760px){ul.sigs li{grid-template-columns:minmax(0,1fr)}.sw{grid-column:1}ul.econ li{grid-template-columns:minmax(0,1fr);gap:0}.boxes{grid-template-columns:minmax(0,1fr)}.two{grid-template-columns:minmax(0,1fr)}.gauges{grid-template-columns:repeat(2,minmax(0,1fr))}.brow{grid-template-columns:minmax(0,120px) minmax(0,1fr) 54px}.brow .lb span{display:none}h1{font-size:22px}.card{padding:16px}}
 </style>
 </head>
 <body>
@@ -466,7 +730,7 @@ td .sm{color:var(--muted);font-size:12px;margin-left:6px}
     <div class="ctl"><select id="wk" aria-label="Choose a week"></select><button class="iconbtn" id="theme" title="Toggle light/dark">◐ Theme</button></div>
   </header>
   <div id="body"></div>
-  <p class="foot">How this works: "Gaining strength" and "On the way out" use the trend rules from the ETF backtest: price crossing its 200-day or 10-month average, or moving in or out of the top quarter by momentum score (average of 3, 6 and 12-month returns). One-week moves are shown separately because on their own they're mostly noise. The summary is written by fixed rules from the numbers, not by hand. Data from Yahoo Finance; ETFs stand in for each asset class. Not investment advice.</p>
+  <p class="foot">"What moved markets" is written once a week by AI (Claude) from news searches and keeps only events with a source link; it can still be wrong, so check the links. How this works: "Gaining strength" and "On the way out" use the trend rules from the ETF backtest: price crossing its 200-day or 10-month average, or moving in or out of the top quarter by momentum score (average of 3, 6 and 12-month returns). One-week moves are shown separately because on their own they're mostly noise. The summary is written by fixed rules from the numbers, not by hand. Data from Yahoo Finance; ETFs stand in for each asset class. Not investment advice.</p>
 </div>
 <script>
 {
@@ -512,6 +776,7 @@ function bars(rows){
   }).join("")}</div>`;
 }
 
+const host = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch(e) { return "source"; } };
 let boxP = "r1w";
 function styleBoxes(rows){
   const by = Object.fromEntries(rows.map(r => [r.t, r]));
@@ -555,6 +820,13 @@ function draw(i){
   const b = R.breadth;
   $("body").innerHTML = `
   <section class="card brief"><h2>The week in brief</h2><ol>${R.summary.map(s => `<li>${esc(s)}</li>`).join("")}</ol></section>
+  ${R.news && R.news.events ? `<section class="card"><h2>What moved markets</h2><p class="note">Major events of the week from financial news, summarized by AI (Claude) with sources. Check the links before relying on any of it.</p>
+    <ul class="news">${R.news.events.map(e => `<li><b>${esc(e.title)}</b><p>${esc(e.text)}</p><span class="src">${e.sources.map(x => `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(host(x.url))}</a>`).join(" · ")}</span></li>`).join("")}</ul></section>` : ""}
+  ${R.econ ? `<section class="card"><h2>Economic data released this week</h2><p class="note">Official numbers as first reported (source: FRED, Federal Reserve Bank of St. Louis).</p>
+    ${R.econ.length ? `<ul class="econ">${R.econ.map(e => `<li><span class="ed num">${esc(day(e.d).split(",").slice(0,2).join(","))}</span><span><b>${esc(e.name)}:</b> ${esc(e.text)}</span></li>`).join("")}</ul>` : `<div class="empty">No major releases this week.</div>`}</section>` : ""}
+  ${R.signals ? `<section class="card sig ${R.signals.tone}"><h2>What the signals say</h2><p class="note">Rules from your backtests, not forecasts. Not investment advice.</p>
+    <p class="stance">${esc(R.signals.stance)}</p>
+    <ul class="sigs">${R.signals.lines.map(l => `<li><span class="sk">${esc(l.k)}</span><span class="sv ${l.tone}">${esc(l.v)}</span><span class="sw">${esc(l.why)}</span></li>`).join("")}</ul></section>` : ""}
   <section class="card"><div class="sbhead"><div><h2>Size, style and geography</h2><p class="note">Returns for each box. Shading shows how strong the move was; ▲ means above its 200-day average, ▼ below.</p></div>
     <div class="seg" role="group" aria-label="Period">${[["r1w","1W"],["r4w","1M"],["r13w","3M"],["r12m","12M"]].map(([k,l]) => `<button data-p="${k}" class="${k===boxP?"on":""}">${l}</button>`).join("")}</div></div>
     <div class="boxes" id="boxes">${styleBoxes(R.rows)}</div></section>
