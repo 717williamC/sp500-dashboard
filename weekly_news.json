@@ -1,0 +1,90 @@
+{
+ "2026-12-11": {
+  "events": [
+   {
+    "title": "Fed raises rates a quarter point and signals more hikes in 2027",
+    "text": "The FOMC voted 12-0 on Wednesday, Dec. 9 to lift the fed funds target range to 4.00%\u20134.25%, with the change effective Dec. 10. The Fed's projections point to two or three more hikes in 2027, and Chair Kevin Warsh said the Fed is not behind the curve. Note that the decision was announced Dec. 9, not Dec. 10 as listed in the data feed.",
+    "sources": [
+     {
+      "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209a1.htm",
+      "title": "Federal Reserve Board - Implementation Note issued December 9, 2026"
+     },
+     {
+      "url": "https://www.valuewalk.com/fed-raises-rates-25bp-december-2026/",
+      "title": "Fed Hikes to 4.00%-4.25%, Dots Signal More Hikes in 2027 - ValueWalk"
+     },
+     {
+      "url": "https://wearemainstreet.org/world/2026/12/10/fed-raises-rates-second-time-2026",
+      "title": "Fed Raises Interest Rates for Second Time This Year and Signals More Hikes Ahead"
+     }
+    ]
+   },
+   {
+    "title": "November CPI matches forecasts as energy prices fall, core creeps higher",
+    "text": "Consumer prices fell 0.1% in November and rose 3.7% from a year earlier, in line with economists' expectations. Energy prices dropped 4.6%, while core inflation was 2.9% year over year, up from 2.6% in September.",
+    "sources": [
+     {
+      "url": "https://www.cbsnews.com/news/cpi-report-inflation-november-2026/",
+      "title": "U.S. inflation eased in November as energy costs drop, new CPI data shows - CBS News"
+     },
+     {
+      "url": "https://finance.yahoo.com/economy/article/november-cpi-report-gas-got-cheaper-but-inflation-trend-still-looks-worrying-141115511.html",
+      "title": "November CPI report: Gas got cheaper but inflation trend still looks 'worrying'"
+     }
+    ]
+   },
+   {
+    "title": "AI financing worries and rate-hike fears hit stocks on Thursday",
+    "text": "The Dow fell 1,586.58 points (3.1%) and the S&P 500 fell 2.9% on Dec. 10, with all 11 S&P sectors lower. Reports tied the drop to Nvidia-backed Nscale pausing a West Virginia data center over financing, a Nvidia filing saying data center partners were struggling to secure financing, and the prospect of more Fed hikes. Nvidia fell about 5.5% that day.",
+    "sources": [
+     {
+      "url": "https://etf.net/news/dow-drops-1587-points-ai-fears-2026-12-10",
+      "title": "Dow lurches down 1,587 points as S&P 500 nears correction on AI financing fears and inflation"
+     },
+     {
+      "url": "https://finance.yahoo.com/markets/stocks/articles/dow-plunges-over-1-500-195240205.html",
+      "title": "Dow plunges over 1,500 points as investors reassess AI spending, Fed rate outlook"
+     },
+     {
+      "url": "https://www.nasdaq.com/articles/stock-market-news-dec-11-2026",
+      "title": "Stock Market News for Dec 11, 2026"
+     }
+    ]
+   },
+   {
+    "title": "Oil falls to four-month lows after House Iran war powers vote",
+    "text": "The House passed a war powers resolution on Thursday aimed at withdrawing US forces from the war in Iran unless Congress authorizes them. Oil fell more than 5% on Friday to its lowest since August, as reports cited easing geopolitical risk, a supply-surplus outlook and a hawkish Fed. Both Brent and WTI were on track for a second straight weekly decline.",
+    "sources": [
+     {
+      "url": "https://finance.yahoo.com/markets/article/oil-prices-tank-5-to-lowest-level-since-august-153606999.html",
+      "title": "Oil prices plunge to four-month lows as investors bet on Iran war deescalation"
+     },
+     {
+      "url": "https://www.rte.ie/news/business/2026/1211/1602566-oil-prices-energy/",
+      "title": "Oil prices fall on hopes of reduced US-Iran hostilities"
+     }
+    ]
+   },
+   {
+    "title": "Chip stocks rebound Friday, but major indexes still end the week lower",
+    "text": "The Nasdaq rose 1.09% on Friday as investors recovered some of Thursday's AI-related losses, with Broadcom and Micron leading a chip rebound. The S&P 500 and Nasdaq both posted a second straight weekly loss. Airline stocks rallied on lower fuel costs while energy shares fell with oil.",
+    "sources": [
+     {
+      "url": "https://www.cnbc.com/2026/12/10/stock-market-today-live-updates.html",
+      "title": "Stock market news for Dec. 11, 2026"
+     },
+     {
+      "url": "https://tipranks.com/news/wall-street-closes-out-losing-week-for-stocks?amp=",
+      "title": "Wall Street Closes Out Losing Week for Stocks - TipRanks.com"
+     },
+     {
+      "url": "https://investrade.com/market-review-december-11-2026/",
+      "title": "Market Review: December 11, 2026 - Investrade"
+     }
+    ]
+   }
+  ],
+  "model": "claude-sonnet-5-5",
+  "made": "2026-12-13"
+ }
+}
