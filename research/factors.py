@@ -10,9 +10,9 @@ def percentile(x):
     x = x.where(np.isfinite(x))
     n = x.count(axis=1)
     ranks = x.rank(axis=1, method="average")
-    return (ranks - 1).div((n - 1).clip(lower=1), axis=0).mul(100).mask(
-        ranks.notna() & ranks.eq(1).mul(n.eq(1), axis=0), 50
-    )
+    scaled = (ranks - 1).div((n - 1).clip(lower=1), axis=0).mul(100)
+    scaled.loc[n == 1] = 50
+    return scaled.where(x.notna())
 
 
 def history(adjusted, sessions, snapshots):

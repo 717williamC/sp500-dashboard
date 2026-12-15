@@ -63,3 +63,13 @@ def prices(frame, sessions, ids):
         raise ValueError("Duplicate security")
     p = frame.reindex(index=sessions, columns=ids).astype(float)
     return p.where(np.isfinite(p) & (p > 0))
+
+
+def action_return(previous_close, close, ratio, distribution):
+    """Reconcile raw quotes to a vendor return. New shares per old share,
+    gross cash per new share on ex-date, reinvested at close.
+    """
+    values = np.array([previous_close, close, ratio, distribution], dtype=float)
+    if not np.isfinite(values).all() or (values[:3] <= 0).any() or distribution < 0:
+        raise ValueError("Incomplete or invalid corporate action")
+    return ratio * (close + distribution) / previous_close - 1
