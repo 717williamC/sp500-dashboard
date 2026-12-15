@@ -1,0 +1,108 @@
+symbol,company,prior_category,identity_lead,prior_hypothesis,available,duplicate_label,no_quote,no_verified_link,unresolved_identity,member_months,status
+BF.B,Brown-Forman B,class,candidate,Class B absent including BF-B,70,0,29,0,0,99,reviewed
+BRK.B,Berkshire Hathaway B,class,candidate,Class B absent including BRK-B,99,0,0,0,0,99,reviewed
+BBT,BB&T,combination,change list 2019,Truist with STI,70,0,25,0,0,95,reviewed
+CBS,CBS,combination,change list 2019,ViacomCBS with VIAB,70,0,25,0,0,95,reviewed
+JEC,Jacobs Engineering,rename,change list 2019,J,0,0,0,95,0,95,unresolved
+STI,SunTrust Banks,combination,"history December 9, 2019",BB&T acquired SunTrust to form Truist Financial.,70,0,25,0,0,95,reviewed
+VIAB,Viacom,combination,"history December 5, 2019",CBS acquired Viacom to form ViacomCBS.,70,0,25,0,0,95,reviewed
+CELG,Celgene,combination,"history November 21, 2019",Bristol-Myers Squibb acquired Celgene.,70,0,24,0,0,94,reviewed
+HCP,HCP,rename,change list 2019,PEAK,0,0,0,94,0,94,unresolved
+SYMC,Symantec,rename,change list 2019,NLOK after asset sale,0,0,0,94,0,94,unresolved
+BHGE,Baker Hughes,rename,change list 2019,BKR; check legacy BHI restructuring,27,0,0,0,66,93,reviewed
+TSS,TSYS,combination,"history September 23, 2019",Global Payments acquired TSS.,0,0,0,92,0,92,unresolved
+APC,Anadarko Petroleum,combination,"history August 9, 2019",Occidental Petroleum acquired Anadarko Petroleum.,70,0,21,0,0,91,reviewed
+TMK,Torchmark,rename,change list 2019,GL,0,0,0,91,0,91,unresolved
+LLL,L3 Technologies,combination,"history July 1, 2019",L3 was acquired by Harris Corporation.,0,0,0,90,0,90,unresolved
+RHT,Red Hat,combination,"history July 15, 2019",IBM acquired Red Hat.,70,0,20,0,0,90,reviewed
+HRS,Harris,combination,change list 2019,L3Harris with LLL,0,0,0,89,0,89,unresolved
+NFX,Newfield Exploration,combination,"history February 15, 2019",Encana acquired Newfield Exploration.,0,0,0,85,0,85,unresolved
+SCG,SCANA,combination,"history January 2, 2019",Dominion Energy acquired SCANA.,0,0,0,84,0,84,unresolved
+ESRX,Express Scripts,combination,"history December 24, 2018",Cigna acquired Express Scripts.,0,0,0,83,0,83,unresolved
+AET,Aetna,combination,"history December 3, 2018",CVS acquired Aetna.,0,0,0,82,0,82,unresolved
+CA,CA Technologies,combination,"history November 6, 2018",CA was acquired by Broadcom.,0,0,0,82,0,82,unresolved
+COL,Rockwell Collins,combination,"history December 3, 2018",UTX acquired Rockwell Collins.,0,0,0,82,0,82,unresolved
+ANDV,Andeavor,combination,"history October 1, 2018",ANDV was acquired by Marathon Petroleum.,0,0,0,81,0,81,unresolved
+PX,Praxair,combination,candidate,Linde,0,0,0,81,0,81,unresolved
+XL,XL Group,combination,"history September 14, 2018",XL was acquired by Axa.,0,0,0,80,0,80,unresolved
+MON,Monsanto,combination,"history June 7, 2018",Bayer acquired Monsanto.,0,0,0,77,0,77,unresolved
+TWX,Time Warner,combination,"history June 20, 2018",AT&T acquired Time Warner.,0,0,0,77,0,77,unresolved
+SNI,Scripps Networks Interactive,combination,"history March 7, 2018",Discovery Communications acquired Scripps Networks Interactive.,0,0,0,74,0,74,unresolved
+BCR,CR Bard,combination,"history January 3, 2018",Becton Dickinson acquired CR Bard.,0,0,0,71,0,71,unresolved
+SPLS,Staples,combination,"history September 18, 2017",Sycamore Partners acquired Staples.,0,0,0,68,0,68,unresolved
+WFM,Whole Foods Market,combination,"history August 29, 2017",Amazon acquired Whole Foods Market.,0,0,0,67,0,67,unresolved
+RAI,Reynolds American,combination,"history July 26, 2017",British American Tobacco (NYSE MKT:BTI) acquired Reynolds American.,0,0,0,66,0,66,unresolved
+AABA,Yahoo / Altaba,inactive,history under YHOO,YHOO operations sold; Altaba liquidation,0,0,0,65,0,65,unresolved
+MJN,Mead Johnson,combination,"history June 19, 2017",Reckitt Benckiser acquired Mead Johnson Nutrition.,0,0,0,65,0,65,unresolved
+DNB,Dun & Bradstreet,combination,"history April 5, 2017",Taken private,0,0,0,63,0,63,unresolved
+HAR,Harman International,combination,"history March 16, 2017",Samsung Electronics acquired Harman International Industries.,0,0,0,62,0,62,unresolved
+LLTC,Linear Technology,combination,"history March 13, 2017",Analog Devices acquired Linear Technology.,0,0,0,62,0,62,unresolved
+STJ,St Jude Medical,combination,"history January 5, 2017",Abbott Laboratories acquired St. Jude Medical.,0,0,0,60,0,60,unresolved
+KORS,Michael Kors,rename,candidate,CPRI overlaps 32 months - exclude link,26,32,0,0,0,58,reviewed
+EMC,EMC Corporation,combination,"history September 8, 2016",Dell acquired EMC.,0,0,0,56,0,56,unresolved
+GGP,GGP Inc.,combination,"history August 28, 2018",GGP was acquired by Brookfield Property Partners.,0,0,0,56,0,56,unresolved
+HOT,Starwood Hotels and Resorts,combination,"history September 22, 2016",MAR acquired Starwood Hotels,0,0,0,56,0,56,unresolved
+GAS,AGL Resources,combination,"history July 1, 2016",AGL Resources was acquired by Southern Company.,0,0,0,54,0,54,unresolved
+TE,TECO Energy,combination,"history July 1, 2016",TECO Energy was acquired by EMA.,0,0,0,54,0,54,unresolved
+CVC,Cablevision Systems,combination,"history June 22, 2016",Cablevision Systems was acquired by Altice.,0,0,0,53,0,53,unresolved
+ARG,Airgas,combination,"history May 23, 2016",Airgas was acquired by Air Liquide.,0,0,0,52,0,52,unresolved
+CCE,Coca-Cola Enterprises,combination,"history May 31, 2016",Coca-Cola Enterprises merged with European bottlers.,0,0,0,52,0,52,unresolved
+SNDK,SanDisk,combination,"history May 13, 2016",Sandisk was acquired by Western Digital.,0,0,0,52,0,52,unresolved
+TWC,Time Warner Cable,combination,"history May 18, 2016",Time Warner Cable was acquired by Charter.,0,0,0,52,0,52,unresolved
+CAM,Cameron International,combination,"history April 4, 2016",Schlumberger acquired Cameron.,0,0,0,51,0,51,unresolved
+POM,Pepco Holdings,combination,"history March 30, 2016",Exelon acquired Pepco.,0,0,0,50,0,50,unresolved
+BRCM,Broadcom Corporation,combination,"history February 1, 2016",Avago,0,0,0,49,0,49,unresolved
+PCL,Plum Creek Timber,combination,"history February 22, 2016",Weyerhaeuser acquired Plum Creek Timber.,0,0,0,49,0,49,unresolved
+PCP,Precision Castparts Corporation,combination,"history February 1, 2016",Berkshire,0,0,0,49,0,49,unresolved
+HCBK,Hudson City Bancorp,combination,"history November 2, 2015",M&T,0,0,0,46,0,46,unresolved
+SIAL,Sigma-Aldrich,combination,"history November 19, 2015",Sigma-Aldrich was acquired by Merck KGaA.,0,0,0,46,0,46,unresolved
+JOY,Joy Global,combination,"history October 7, 2015",Komatsu,0,0,0,45,0,45,unresolved
+ESV,Ensco,complex,"history March 30, 2016",Rowan combination and Valaris rename,0,0,0,44,0,44,unresolved
+HSP,Hospira,combination,"history September 2, 2015",Hospira was acquired.,0,0,0,44,0,44,unresolved
+DTV,DirecTV,combination,"history July 29, 2015",DirecTV was acquired by AT&T.,0,0,0,42,0,42,unresolved
+FDO,Family Dollar,combination,"history July 8, 2015",Family Dollar was acquired.,0,0,0,42,0,42,unresolved
+MWV,MeadWestvaco,combination,candidate,WestRock,0,0,0,42,0,42,unresolved
+LO,Lorillard Tobacco Company,combination,"history June 11, 2015",Lorillard was acquired.,0,0,0,41,0,41,unresolved
+TEG,Integrys Energy Group,combination,"history July 1, 2015",Integrys was acquired.,0,0,0,41,0,41,unresolved
+WIN,Windstream Communications,inactive,"history April 7, 2015",Windstream restructuring,0,0,0,39,0,39,unresolved
+AVP,Avon Products,combination,"history March 23, 2015",Natura,0,0,0,38,0,38,unresolved
+CFN,Carefusion,combination,"history March 18, 2015",Carefusion was acquired by Becton Dickinson.,0,0,0,38,0,38,unresolved
+COV,Covidien,combination,"history January 27, 2015",Covidien was acquired by Medtronic.,0,0,0,36,0,36,unresolved
+SWY,Safeway,combination,"history January 27, 2015",Safeway was acquired by a private equity consortium.,0,0,0,36,0,36,unresolved
+BMS,Bemis Company,combination,"history December 5, 2014",Amcor,0,0,0,35,0,35,unresolved
+LVLT,Level 3 Communications,combination,"history October 13, 2017",CenturyLink acquired Level 3 Communications.,0,0,0,35,0,35,unresolved
+KRFT,Kraft Foods,combination,"history July 6, 2015",Kraft merged with Heinz.,0,0,0,33,0,33,unresolved
+BTUUQ,Peabody Energy,inactive,history under BTU,BTU later bankruptcy symbol,0,0,0,32,0,32,unresolved
+RDC,Rowan Companies,combination,"history August 18, 2014",Ensco,0,0,0,31,0,31,unresolved
+FRX,Forest Laboratories,combination,"history July 1, 2014",Actavis acquired Forest Laboratories.,0,0,0,30,0,30,unresolved
+CSRA,CSRA,combination,"history April 4, 2018",General Dynamics acquired CSRA.,0,0,0,29,0,29,unresolved
+PETM,PetSmart,combination,"history March 12, 2015",PetSmart was acquired by private equity consortium.,0,0,0,29,0,29,unresolved
+GMCR,Keurig Green Mountain,combination,"history March 7, 2016",JAB Holding Company acquired Keurig Green Mountain.,0,0,0,24,0,24,unresolved
+MOLX,Molex,combination,"history December 10, 2013",MOLX was acquired by Koch Industries.,0,0,0,23,0,23,unresolved
+EVHC,Envision Healthcare,combination,"history October 11, 2018",EVHC was acquired by KKR.,0,0,0,22,0,22,unresolved
+NYX,NYSE Euronext,combination,"history November 13, 2013",ICE Exchange acquired NYSE Euronext.,0,0,0,22,0,22,unresolved
+DWDP,DuPont,complex,"history June 3, 2019",Corteva spin and DD,0,0,0,21,0,21,unresolved
+BMC,BMC Software,combination,"history September 10, 2013",BMC was acquired by a consortium.,0,0,0,20,0,20,unresolved
+APOL,Apollo Education Group,combination,"history July 1, 2013",Taken private,0,0,0,18,0,18,unresolved
+S,Sprint Nextel,complex,"history July 8, 2013",Sprint Nextel ownership change; check issue identity,0,0,0,18,0,18,unresolved
+HNZ,Heinz,combination,"history June 6, 2013",HNZ was acquired by a consortium.,0,0,0,17,0,17,unresolved
+CVH,Coventry Health Care,combination,"history May 8, 2013",CVH was acquired by Aetna.,0,0,0,16,0,16,unresolved
+DF,Dean Foods,inactive,"history May 23, 2013",Dean Foods restructuring,0,0,0,16,0,16,unresolved
+WCG,WellCare,combination,"history January 28, 2020",Centene acquired Wellcare.,0,0,0,16,0,16,unresolved
+CPGX,Columbia Pipeline Group,combination,"history July 5, 2016",CPGX was acquired by TRP.,0,0,0,12,0,12,unresolved
+FII,Federated Investors,rename,"history January 2, 2013",FHI,0,0,0,12,0,12,unresolved
+BXLT,Baxalta,combination,"history June 3, 2016",SHPG acquired Baxalta.,0,0,0,11,0,11,unresolved
+CBE,Cooper Industries,combination,"history December 3, 2012",Cooper was acquired by Eaton Corp. (ETN),0,0,0,11,0,11,unresolved
+TIE,Titanium Metals,combination,"history December 21, 2012",TIE was acquired by Precision Cast Parts.,0,0,0,11,0,11,unresolved
+ANRZQ,Alpha Natural Resources,inactive,history under ANR,ANR later bankruptcy symbol,0,0,0,9,0,9,unresolved
+LXK,Lexmark,combination,"history October 1, 2012",Taken private,0,0,0,9,0,9,unresolved
+SHLD,Sears Holdings,inactive,"history September 5, 2012",Sears restructuring,0,0,0,8,0,8,unresolved
+GR,Goodrich Corporation,combination,"history July 31, 2012",Goodrich was acquired by United Technologies.,0,0,0,6,0,6,unresolved
+PGN,Progress Energy,combination,"history July 2, 2012",Progress Energy was acquired by Duke Energy.,0,0,0,6,0,6,unresolved
+HSH,Sara Lee / Hillshire,complex,history under SLE,SLE split before HSH,0,0,0,5,0,5,unresolved
+NVLS,Novellus Systems,combination,"history June 5, 2012",Novellus Systems was acquired by Lam Research.,0,0,0,5,0,5,unresolved
+EP,El Paso Corporation,combination,"history May 17, 2012",El Paso was acquired by Kinder Morgan.,0,0,0,4,0,4,unresolved
+SVU,Supervalu,combination,"history April 23, 2012",UNFI,0,0,0,4,0,4,unresolved
+CMCSK,Comcast Series K,class,"history December 15, 2015",Comcast class consolidation,0,0,0,3,0,3,unresolved
+MHS,Medco Health Solutions,combination,"history April 3, 2012",Medco was acquired by Express Scripts.,0,0,0,3,0,3,unresolved
+CEG,Constellation Energy Group,combination,"history March 13, 2012",Constellation was acquired by Exelon,0,0,0,2,0,2,unresolved
