@@ -67,7 +67,9 @@ The eight 25-name lists cover 155 distinct stocks. For 136 factor pairs and 36 s
 * Pullback and legacy are particularly redundant (0.776 across 177, 16 shared). Quality and Residual share seven (0.712 across 284). Quality and Defensive share nine (0.656 across 284). Quality versus legacy is 0.068 across 132 with no overlap.
 * Agreement shows memberships without vote-weighting or a combined rank. Neither agreement nor dissimilarity establishes incremental return. Inspect sector clustering, missingness and tie boundaries before interpretation.
 
-## Prospective protocol
+## Original prospective proposal (superseded)
+
+**Do not execute the original capture instructions.** [Phase 3.1](PHASE3_FACTOR_REVIEW.md) replaces this interface and locks recording pending independent review.
 
 For future independently verified close publications only, retain original files and release timestamps, build research.discovery.snapshot(tech, fund, etfs, asof, hashes) with freshly verified maps, then call research.prospective.record(path, report) before the next XNYS open. The caller must verify publication and input authenticity. The clock gate, code digest, source hash checks and selection checks cannot prove external availability. SQLite preserves full reports with wall time and digest, unique session/version, idempotent identical retries, conflict rejection and update/delete guards. Protect the database separately against administrative changes. No capture runs from the UI, no scheduled collection is enabled and no predictions were backfilled.
 

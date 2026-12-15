@@ -5,6 +5,7 @@ import json
 from datetime import date, datetime, timezone
 from pathlib import Path
 import sqlite3
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -121,9 +122,9 @@ class Archive(unittest.TestCase):
             weights=d.MODELS,
             date="2024-05-24",
             code=hashlib.sha256(Path(d.__file__).read_bytes()).hexdigest(),
-            inputs={
-                k: "0" * 64 for k in ("index", "fundamentals", "weekly", "watchlist")
-            },
+            raw={t: {} for t in symbols},
+            ranks={t: {} for t in symbols},
+            eligible=dict.fromkeys(d.MODELS, 25),
             scores={t: dict.fromkeys(d.MODELS, 1.0) for t in symbols},
             top={m: symbols for m in d.MODELS},
         )
@@ -132,21 +133,89 @@ class Archive(unittest.TestCase):
             patch.object(p, "datetime") as clock,
         ):
             path = Path(folder) / "test.db"
-            for day, h in [(24, 19), (28, 14)]:
-                clock.now.return_value = datetime(2024, 5, day, h, tzinfo=timezone.utc)
+            folder = Path(folder)
+            trust = {}
+
+            def run(*args):
+                return subprocess.check_output(["openssl", *args], cwd=folder)
+
+            for role in ("publisher", "vault"):
+                run("genpkey", "-algorithm", "ED25519", "-out", role)
+                trust[role] = run("pkey", "-in", role, "-pubout")
+
+            def sign(role, data):
+                (folder / "msg").write_bytes(p.canonical([role, data]))
+                return run("pkeyutl", "-sign", "-rawin", "-inkey", role, "-in", "msg")
+
+            universe = {t: "ID" + t for t in symbols}
+            sources = {
+                k: k.encode() for k in ("index", "fundamentals", "weekly", "watchlist")
+            }
+            report["inputs"] = {k: p.digest(v) for k, v in sources.items()}
+            sources["universe"] = p.canonical(universe)
+
+            def make():
+                pub = dict(
+                    releases=dict.fromkeys(sources, "2024-05-24T20:02Z"),
+                    hashes={k: p.digest(v) for k, v in sources.items()},
+                    published="2024-05-24T20:10Z",
+                    session=report["date"],
+                    replay=p.digest(p.canonical(report)),
+                    temporal_audit="passed",
+                )
+                sig = sign("publisher", pub)
+                backup = p.envelope(report, pub, sig, universe)
+                receipt = dict(
+                    hashes=pub["hashes"],
+                    digest=p.digest(backup),
+                    stored="2024-05-24T20:30Z",
+                    retention="locked",
+                )
+                return dict(
+                    sources=sources,
+                    publication=pub,
+                    signature=sig,
+                    backup=backup,
+                    receipt=receipt,
+                    proof=sign("vault", receipt),
+                )
+
+            packet = make()
+
+            def save(**changes):
+                return p.record(path, report, **(packet | changes))
+
+            with self.assertRaisesRegex(ValueError, "disabled"):
+                save()
+            with patch.object(p, "TRUST", trust):
+                for day, h in [(24, 19), (28, 14)]:
+                    clock.now.return_value = datetime(
+                        2024, 5, day, h, tzinfo=timezone.utc
+                    )
+                    with self.assertRaises(ValueError):
+                        save()
+                clock.now.return_value = datetime(2024, 5, 24, 21, tzinfo=timezone.utc)
+                for k in ("backup", "proof", "signature"):
+                    with self.assertRaises(ValueError):
+                        save(**{k: b"invalid"})
                 with self.assertRaises(ValueError):
-                    p.record(path, report)
-            clock.now.return_value = datetime(2024, 5, 24, 21, tzinfo=timezone.utc)
-            self.assertEqual(p.record(path, report), p.record(path, report))
-            report["inputs"]["index"] = "a" * 64
-            with self.assertRaises(ValueError):
-                p.record(path, report)
+                    save(sources=sources | {"index": b"changed"})
+                self.assertFalse(path.exists())
+                self.assertEqual(save(), save())
+                report["scores"]["T00"]["Quality Momentum"] = 2.0
+                with self.assertRaises(ValueError):
+                    save()
+                with self.assertRaisesRegex(ValueError, "Conflicting"):
+                    save(**make())
+                del report["raw"]["T01"]
+                with self.assertRaisesRegex(ValueError, "universe"):
+                    save(**make())
             with sqlite3.connect(path) as db:
                 self.assertEqual(
-                    db.execute("SELECT COUNT(*) FROM signals").fetchone()[0], 1
+                    db.execute("SELECT COUNT(*) FROM captures").fetchone()[0], 1
                 )
                 with self.assertRaises(sqlite3.IntegrityError):
-                    db.execute("DELETE FROM signals")
+                    db.execute("DELETE FROM captures")
 
     def test_horizons(self):
         day = pd.Timestamp("2024-05-24")

@@ -1,0 +1,1634 @@
+{
+  "source": "e56ba77222b75227f83b06eaa68530f2dd468c169204e3f7076eec2a607c4b1a",
+  "complete": 241,
+  "zero_debt": 26,
+  "effective_names": 121.951,
+  "effective_factors": 9.544,
+  "models": {
+    "Quality Momentum": {
+      "top": {
+        "counts": {
+          "Communication Services": 1,
+          "Consumer Staples": 1,
+          "Health Care": 3,
+          "Information Technology": 6,
+          "Materials": 1,
+          "Real Estate": 4,
+          "Utilities": 9
+        },
+        "effective": 4.31
+      },
+      "universe": {
+        "counts": {
+          "Communication Services": 16,
+          "Consumer Discretionary": 25,
+          "Consumer Staples": 20,
+          "Energy": 10,
+          "Health Care": 45,
+          "Industrials": 59,
+          "Information Technology": 63,
+          "Materials": 15,
+          "Real Estate": 12,
+          "Utilities": 19
+        },
+        "effective": 6.962
+      },
+      "missing": {
+        "residual": 55,
+        "profitability": 152,
+        "adjusted": 57,
+        "strength": 114
+      },
+      "complete": {
+        "n": 241,
+        "retained": 16,
+        "lost": [
+          "APP",
+          "D",
+          "ED",
+          "FRT",
+          "LNT",
+          "REG",
+          "ROP",
+          "SPG",
+          "WEC"
+        ]
+      },
+      "exclude_zero_debt": {
+        "n": 263,
+        "retained": 24,
+        "lost": [
+          "MPWR"
+        ]
+      }
+    },
+    "Momentum Pullback": {
+      "top": {
+        "counts": {
+          "Consumer Discretionary": 1,
+          "Consumer Staples": 3,
+          "Energy": 6,
+          "Financials": 3,
+          "Health Care": 10,
+          "Industrials": 1,
+          "Information Technology": 1
+        },
+        "effective": 3.981
+      },
+      "universe": {
+        "counts": {
+          "Communication Services": 4,
+          "Consumer Discretionary": 16,
+          "Consumer Staples": 18,
+          "Energy": 6,
+          "Financials": 25,
+          "Health Care": 39,
+          "Industrials": 32,
+          "Information Technology": 18,
+          "Materials": 10,
+          "Real Estate": 11,
+          "Utilities": 5
+        },
+        "effective": 7.744
+      },
+      "missing": {
+        "momentum": 3,
+        "reversal": 55,
+        "adjusted": 57
+      },
+      "complete": {
+        "n": 105,
+        "retained": 12,
+        "lost": [
+          "ABBV",
+          "AIZ",
+          "CAH",
+          "COP",
+          "CVX",
+          "EG",
+          "JNJ",
+          "MO",
+          "MRK",
+          "PM",
+          "PSX",
+          "TRV",
+          "VLO"
+        ]
+      },
+      "exclude_zero_debt": {
+        "n": 184,
+        "retained": 25,
+        "lost": []
+      }
+    },
+    "Residual Momentum": {
+      "top": {
+        "counts": {
+          "Consumer Discretionary": 2,
+          "Consumer Staples": 3,
+          "Financials": 4,
+          "Health Care": 3,
+          "Industrials": 7,
+          "Information Technology": 3,
+          "Materials": 2,
+          "Utilities": 1
+        },
+        "effective": 6.188
+      },
+      "universe": {
+        "counts": {
+          "Communication Services": 19,
+          "Consumer Discretionary": 43,
+          "Consumer Staples": 26,
+          "Energy": 19,
+          "Financials": 67,
+          "Health Care": 56,
+          "Industrials": 77,
+          "Information Technology": 72,
+          "Materials": 22,
+          "Real Estate": 26,
+          "Utilities": 21
+        },
+        "effective": 8.509
+      },
+      "missing": {
+        "residual": 55,
+        "relative": 1,
+        "consistency": 55
+      },
+      "complete": {
+        "n": 241,
+        "retained": 13,
+        "lost": [
+          "AIZ",
+          "BRK-B",
+          "CLX",
+          "DD",
+          "HLT",
+          "MAR",
+          "MAS",
+          "MSCI",
+          "PPG",
+          "RKT",
+          "ROP",
+          "SWK"
+        ]
+      },
+      "exclude_zero_debt": {
+        "n": 448,
+        "retained": 25,
+        "lost": []
+      }
+    },
+    "Contrarian Recovery": {
+      "top": {
+        "counts": {
+          "Communication Services": 3,
+          "Consumer Discretionary": 2,
+          "Consumer Staples": 2,
+          "Health Care": 3,
+          "Industrials": 5,
+          "Information Technology": 7,
+          "Materials": 1,
+          "Real Estate": 1,
+          "Utilities": 1
+        },
+        "effective": 6.068
+      },
+      "universe": {
+        "counts": {
+          "Communication Services": 7,
+          "Consumer Discretionary": 3,
+          "Consumer Staples": 4,
+          "Energy": 1,
+          "Health Care": 8,
+          "Industrials": 10,
+          "Information Technology": 9,
+          "Materials": 1,
+          "Real Estate": 2,
+          "Utilities": 3
+        },
+        "effective": 6.898
+      },
+      "missing": {
+        "severity": 3,
+        "profitability": 152,
+        "strength": 114
+      },
+      "complete": {
+        "n": 38,
+        "retained": 19,
+        "lost": [
+          "ABNB",
+          "APP",
+          "ESS",
+          "META",
+          "MKC",
+          "PLTR"
+        ]
+      },
+      "exclude_zero_debt": {
+        "n": 45,
+        "retained": 22,
+        "lost": [
+          "AKAM",
+          "FFIV",
+          "PLTR"
+        ]
+      }
+    },
+    "Fundamental Value": {
+      "top": {
+        "counts": {
+          "Communication Services": 2,
+          "Consumer Discretionary": 3,
+          "Energy": 2,
+          "Health Care": 2,
+          "Industrials": 4,
+          "Information Technology": 11,
+          "Materials": 1
+        },
+        "effective": 3.931
+      },
+      "universe": {
+        "counts": {
+          "Communication Services": 9,
+          "Consumer Discretionary": 24,
+          "Consumer Staples": 20,
+          "Energy": 8,
+          "Health Care": 42,
+          "Industrials": 63,
+          "Information Technology": 61,
+          "Materials": 16,
+          "Real Estate": 6,
+          "Utilities": 21
+        },
+        "effective": 6.447
+      },
+      "missing": {
+        "earnings": 45,
+        "cashflow": 154,
+        "profitability": 152,
+        "strength": 114
+      },
+      "complete": {
+        "n": 241,
+        "retained": 22,
+        "lost": [
+          "CPRT",
+          "GEN",
+          "PNR"
+        ]
+      },
+      "exclude_zero_debt": {
+        "n": 255,
+        "retained": 21,
+        "lost": [
+          "DECK",
+          "LULU",
+          "SNDK",
+          "WSM"
+        ]
+      }
+    },
+    "Defensive Compounders": {
+      "top": {
+        "counts": {
+          "Consumer Discretionary": 1,
+          "Consumer Staples": 1,
+          "Energy": 3,
+          "Health Care": 5,
+          "Industrials": 5,
+          "Information Technology": 2,
+          "Materials": 1,
+          "Real Estate": 5,
+          "Utilities": 2
+        },
+        "effective": 6.579
+      },
+      "universe": {
+        "counts": {
+          "Communication Services": 16,
+          "Consumer Discretionary": 25,
+          "Consumer Staples": 20,
+          "Energy": 10,
+          "Health Care": 45,
+          "Industrials": 59,
+          "Information Technology": 63,
+          "Materials": 15,
+          "Real Estate": 12,
+          "Utilities": 19
+        },
+        "effective": 6.962
+      },
+      "missing": {
+        "profitability": 152,
+        "stability": 55,
+        "strength": 114
+      },
+      "complete": {
+        "n": 241,
+        "retained": 18,
+        "lost": [
+          "EOG",
+          "ESS",
+          "FRT",
+          "PLD",
+          "REG",
+          "SNA",
+          "TPL"
+        ]
+      },
+      "exclude_zero_debt": {
+        "n": 263,
+        "retained": 23,
+        "lost": [
+          "GRMN",
+          "TPL"
+        ]
+      }
+    },
+    "Volatility Compression": {
+      "top": {
+        "counts": {
+          "Communication Services": 2,
+          "Consumer Discretionary": 2,
+          "Consumer Staples": 1,
+          "Financials": 2,
+          "Health Care": 4,
+          "Industrials": 3,
+          "Information Technology": 6,
+          "Real Estate": 3,
+          "Utilities": 2
+        },
+        "effective": 7.184
+      },
+      "universe": {
+        "counts": {
+          "Communication Services": 19,
+          "Consumer Discretionary": 43,
+          "Consumer Staples": 26,
+          "Energy": 19,
+          "Financials": 67,
+          "Health Care": 56,
+          "Industrials": 77,
+          "Information Technology": 72,
+          "Materials": 22,
+          "Real Estate": 26,
+          "Utilities": 21
+        },
+        "effective": 8.509
+      },
+      "missing": {
+        "compression": 55,
+        "consistency": 55,
+        "volume": 0,
+        "acceleration": 55
+      },
+      "complete": {
+        "n": 241,
+        "retained": 13,
+        "lost": [
+          "CASY",
+          "CME",
+          "DPZ",
+          "ESS",
+          "NWSA",
+          "OKTA",
+          "RKT",
+          "VMRK",
+          "VRSK",
+          "VRSN",
+          "VTR",
+          "YUM"
+        ]
+      },
+      "exclude_zero_debt": {
+        "n": 448,
+        "retained": 25,
+        "lost": []
+      }
+    },
+    "Sector Rotation": {
+      "top": {
+        "counts": {
+          "Consumer Discretionary": 6,
+          "Consumer Staples": 8,
+          "Health Care": 10,
+          "Materials": 1
+        },
+        "effective": 3.109
+      },
+      "universe": {
+        "counts": {
+          "Communication Services": 19,
+          "Consumer Discretionary": 43,
+          "Consumer Staples": 26,
+          "Energy": 17,
+          "Financials": 65,
+          "Health Care": 56,
+          "Industrials": 75,
+          "Information Technology": 72,
+          "Materials": 22,
+          "Real Estate": 25,
+          "Utilities": 20
+        },
+        "effective": 8.471
+      },
+      "missing": {
+        "rotation": 0,
+        "relative": 1,
+        "acceleration": 55,
+        "growth": 13
+      },
+      "complete": {
+        "n": 241,
+        "retained": 13,
+        "lost": [
+          "BIIB",
+          "CAH",
+          "CASY",
+          "CLX",
+          "CVNA",
+          "EL",
+          "LLY",
+          "MTD",
+          "RL",
+          "TJX",
+          "TSN",
+          "YUM"
+        ]
+      },
+      "exclude_zero_debt": {
+        "n": 440,
+        "retained": 25,
+        "lost": []
+      }
+    },
+    "Legacy": {
+      "top": {
+        "counts": {
+          "Consumer Discretionary": 1,
+          "Consumer Staples": 1,
+          "Energy": 5,
+          "Financials": 4,
+          "Health Care": 8,
+          "Industrials": 2,
+          "Information Technology": 2,
+          "Materials": 1,
+          "Real Estate": 1
+        },
+        "effective": 5.342
+      },
+      "universe": {
+        "counts": {
+          "Communication Services": 6,
+          "Consumer Discretionary": 20,
+          "Consumer Staples": 21,
+          "Energy": 6,
+          "Financials": 30,
+          "Health Care": 46,
+          "Industrials": 36,
+          "Information Technology": 29,
+          "Materials": 10,
+          "Real Estate": 11,
+          "Utilities": 5
+        },
+        "effective": 7.668
+      },
+      "missing": {},
+      "complete": {
+        "n": 115,
+        "retained": 12,
+        "lost": [
+          "AIZ",
+          "ALL",
+          "COP",
+          "CVX",
+          "EG",
+          "HST",
+          "JNJ",
+          "NUE",
+          "PSX",
+          "SWK",
+          "TRV",
+          "VEEV",
+          "VLO"
+        ]
+      },
+      "exclude_zero_debt": {
+        "n": 220,
+        "retained": 25,
+        "lost": []
+      }
+    }
+  },
+  "factor_pairs": [
+    {
+      "a": "momentum",
+      "b": "severity",
+      "n": 500,
+      "rho": -0.3757
+    },
+    {
+      "a": "momentum",
+      "b": "volume",
+      "n": 500,
+      "rho": -0.075
+    },
+    {
+      "a": "momentum",
+      "b": "rotation",
+      "n": 500,
+      "rho": -0.0232
+    },
+    {
+      "a": "momentum",
+      "b": "relative",
+      "n": 500,
+      "rho": 0.1268
+    },
+    {
+      "a": "momentum",
+      "b": "stability",
+      "n": 446,
+      "rho": 0.0817
+    },
+    {
+      "a": "momentum",
+      "b": "adjusted",
+      "n": 446,
+      "rho": 0.9549
+    },
+    {
+      "a": "momentum",
+      "b": "consistency",
+      "n": 446,
+      "rho": 0.354
+    },
+    {
+      "a": "momentum",
+      "b": "acceleration",
+      "n": 446,
+      "rho": -0.094
+    },
+    {
+      "a": "momentum",
+      "b": "compression",
+      "n": 446,
+      "rho": -0.079
+    },
+    {
+      "a": "momentum",
+      "b": "residual",
+      "n": 446,
+      "rho": -0.1266
+    },
+    {
+      "a": "momentum",
+      "b": "reversal",
+      "n": 446,
+      "rho": 0.3078
+    },
+    {
+      "a": "momentum",
+      "b": "earnings",
+      "n": 457,
+      "rho": -0.2713
+    },
+    {
+      "a": "momentum",
+      "b": "cashflow",
+      "n": 348,
+      "rho": -0.2704
+    },
+    {
+      "a": "momentum",
+      "b": "profitability",
+      "n": 350,
+      "rho": -0.0406
+    },
+    {
+      "a": "momentum",
+      "b": "growth",
+      "n": 489,
+      "rho": 0.0824
+    },
+    {
+      "a": "momentum",
+      "b": "strength",
+      "n": 389,
+      "rho": 0.0166
+    },
+    {
+      "a": "severity",
+      "b": "volume",
+      "n": 500,
+      "rho": 0.0144
+    },
+    {
+      "a": "severity",
+      "b": "rotation",
+      "n": 500,
+      "rho": -0.3213
+    },
+    {
+      "a": "severity",
+      "b": "relative",
+      "n": 500,
+      "rho": -0.6006
+    },
+    {
+      "a": "severity",
+      "b": "stability",
+      "n": 446,
+      "rho": -0.6264
+    },
+    {
+      "a": "severity",
+      "b": "adjusted",
+      "n": 446,
+      "rho": -0.4975
+    },
+    {
+      "a": "severity",
+      "b": "consistency",
+      "n": 446,
+      "rho": -0.4783
+    },
+    {
+      "a": "severity",
+      "b": "acceleration",
+      "n": 446,
+      "rho": 0.1276
+    },
+    {
+      "a": "severity",
+      "b": "compression",
+      "n": 446,
+      "rho": -0.1743
+    },
+    {
+      "a": "severity",
+      "b": "residual",
+      "n": 446,
+      "rho": -0.384
+    },
+    {
+      "a": "severity",
+      "b": "reversal",
+      "n": 446,
+      "rho": -0.0116
+    },
+    {
+      "a": "severity",
+      "b": "earnings",
+      "n": 457,
+      "rho": 0.0583
+    },
+    {
+      "a": "severity",
+      "b": "cashflow",
+      "n": 348,
+      "rho": 0.0979
+    },
+    {
+      "a": "severity",
+      "b": "profitability",
+      "n": 350,
+      "rho": -0.1458
+    },
+    {
+      "a": "severity",
+      "b": "growth",
+      "n": 489,
+      "rho": 0.0565
+    },
+    {
+      "a": "severity",
+      "b": "strength",
+      "n": 389,
+      "rho": 0.2644
+    },
+    {
+      "a": "volume",
+      "b": "rotation",
+      "n": 503,
+      "rho": 0.0664
+    },
+    {
+      "a": "volume",
+      "b": "relative",
+      "n": 502,
+      "rho": 0.0161
+    },
+    {
+      "a": "volume",
+      "b": "stability",
+      "n": 448,
+      "rho": -0.1338
+    },
+    {
+      "a": "volume",
+      "b": "adjusted",
+      "n": 446,
+      "rho": -0.1011
+    },
+    {
+      "a": "volume",
+      "b": "consistency",
+      "n": 448,
+      "rho": -0.1025
+    },
+    {
+      "a": "volume",
+      "b": "acceleration",
+      "n": 448,
+      "rho": 0.1263
+    },
+    {
+      "a": "volume",
+      "b": "compression",
+      "n": 448,
+      "rho": 0.0846
+    },
+    {
+      "a": "volume",
+      "b": "residual",
+      "n": 448,
+      "rho": -0.0686
+    },
+    {
+      "a": "volume",
+      "b": "reversal",
+      "n": 448,
+      "rho": -0.0826
+    },
+    {
+      "a": "volume",
+      "b": "earnings",
+      "n": 458,
+      "rho": -0.1008
+    },
+    {
+      "a": "volume",
+      "b": "cashflow",
+      "n": 349,
+      "rho": -0.0975
+    },
+    {
+      "a": "volume",
+      "b": "profitability",
+      "n": 351,
+      "rho": 0.1049
+    },
+    {
+      "a": "volume",
+      "b": "growth",
+      "n": 490,
+      "rho": 0.0466
+    },
+    {
+      "a": "volume",
+      "b": "strength",
+      "n": 389,
+      "rho": -0.0266
+    },
+    {
+      "a": "rotation",
+      "b": "relative",
+      "n": 502,
+      "rho": -0.0639
+    },
+    {
+      "a": "rotation",
+      "b": "stability",
+      "n": 448,
+      "rho": 0.3507
+    },
+    {
+      "a": "rotation",
+      "b": "adjusted",
+      "n": 446,
+      "rho": 0.0717
+    },
+    {
+      "a": "rotation",
+      "b": "consistency",
+      "n": 448,
+      "rho": -0.0336
+    },
+    {
+      "a": "rotation",
+      "b": "acceleration",
+      "n": 448,
+      "rho": -0.0472
+    },
+    {
+      "a": "rotation",
+      "b": "compression",
+      "n": 448,
+      "rho": 0.1423
+    },
+    {
+      "a": "rotation",
+      "b": "residual",
+      "n": 448,
+      "rho": 0.2787
+    },
+    {
+      "a": "rotation",
+      "b": "reversal",
+      "n": 448,
+      "rho": -0.0067
+    },
+    {
+      "a": "rotation",
+      "b": "earnings",
+      "n": 458,
+      "rho": -0.1167
+    },
+    {
+      "a": "rotation",
+      "b": "cashflow",
+      "n": 349,
+      "rho": 0.0281
+    },
+    {
+      "a": "rotation",
+      "b": "profitability",
+      "n": 351,
+      "rho": -0.1567
+    },
+    {
+      "a": "rotation",
+      "b": "growth",
+      "n": 490,
+      "rho": -0.0313
+    },
+    {
+      "a": "rotation",
+      "b": "strength",
+      "n": 389,
+      "rho": -0.1829
+    },
+    {
+      "a": "relative",
+      "b": "stability",
+      "n": 448,
+      "rho": 0.1557
+    },
+    {
+      "a": "relative",
+      "b": "adjusted",
+      "n": 446,
+      "rho": 0.1541
+    },
+    {
+      "a": "relative",
+      "b": "consistency",
+      "n": 448,
+      "rho": 0.3828
+    },
+    {
+      "a": "relative",
+      "b": "acceleration",
+      "n": 448,
+      "rho": -0.1155
+    },
+    {
+      "a": "relative",
+      "b": "compression",
+      "n": 448,
+      "rho": 0.198
+    },
+    {
+      "a": "relative",
+      "b": "residual",
+      "n": 448,
+      "rho": 0.4528
+    },
+    {
+      "a": "relative",
+      "b": "reversal",
+      "n": 448,
+      "rho": -0.3385
+    },
+    {
+      "a": "relative",
+      "b": "earnings",
+      "n": 458,
+      "rho": -0.0982
+    },
+    {
+      "a": "relative",
+      "b": "cashflow",
+      "n": 349,
+      "rho": -0.0779
+    },
+    {
+      "a": "relative",
+      "b": "profitability",
+      "n": 351,
+      "rho": 0.1489
+    },
+    {
+      "a": "relative",
+      "b": "growth",
+      "n": 490,
+      "rho": -0.0396
+    },
+    {
+      "a": "relative",
+      "b": "strength",
+      "n": 389,
+      "rho": -0.1227
+    },
+    {
+      "a": "stability",
+      "b": "adjusted",
+      "n": 446,
+      "rho": 0.2866
+    },
+    {
+      "a": "stability",
+      "b": "consistency",
+      "n": 448,
+      "rho": 0.1478
+    },
+    {
+      "a": "stability",
+      "b": "acceleration",
+      "n": 448,
+      "rho": -0.2149
+    },
+    {
+      "a": "stability",
+      "b": "compression",
+      "n": 448,
+      "rho": 0.0045
+    },
+    {
+      "a": "stability",
+      "b": "residual",
+      "n": 448,
+      "rho": 0.4529
+    },
+    {
+      "a": "stability",
+      "b": "reversal",
+      "n": 448,
+      "rho": 0.1807
+    },
+    {
+      "a": "stability",
+      "b": "earnings",
+      "n": 412,
+      "rho": 0.1994
+    },
+    {
+      "a": "stability",
+      "b": "cashflow",
+      "n": 317,
+      "rho": -0.0217
+    },
+    {
+      "a": "stability",
+      "b": "profitability",
+      "n": 315,
+      "rho": 0.1436
+    },
+    {
+      "a": "stability",
+      "b": "growth",
+      "n": 440,
+      "rho": -0.092
+    },
+    {
+      "a": "stability",
+      "b": "strength",
+      "n": 345,
+      "rho": -0.2943
+    },
+    {
+      "a": "adjusted",
+      "b": "consistency",
+      "n": 446,
+      "rho": 0.3866
+    },
+    {
+      "a": "adjusted",
+      "b": "acceleration",
+      "n": 446,
+      "rho": -0.16
+    },
+    {
+      "a": "adjusted",
+      "b": "compression",
+      "n": 446,
+      "rho": -0.0705
+    },
+    {
+      "a": "adjusted",
+      "b": "residual",
+      "n": 446,
+      "rho": -0.0067
+    },
+    {
+      "a": "adjusted",
+      "b": "reversal",
+      "n": 446,
+      "rho": 0.3651
+    },
+    {
+      "a": "adjusted",
+      "b": "earnings",
+      "n": 411,
+      "rho": -0.2235
+    },
+    {
+      "a": "adjusted",
+      "b": "cashflow",
+      "n": 316,
+      "rho": -0.2907
+    },
+    {
+      "a": "adjusted",
+      "b": "profitability",
+      "n": 314,
+      "rho": -0.0127
+    },
+    {
+      "a": "adjusted",
+      "b": "growth",
+      "n": 439,
+      "rho": 0.0558
+    },
+    {
+      "a": "adjusted",
+      "b": "strength",
+      "n": 345,
+      "rho": -0.0764
+    },
+    {
+      "a": "consistency",
+      "b": "acceleration",
+      "n": 448,
+      "rho": 0.0315
+    },
+    {
+      "a": "consistency",
+      "b": "compression",
+      "n": 448,
+      "rho": 0.1629
+    },
+    {
+      "a": "consistency",
+      "b": "residual",
+      "n": 448,
+      "rho": -0.0615
+    },
+    {
+      "a": "consistency",
+      "b": "reversal",
+      "n": 448,
+      "rho": 0.1676
+    },
+    {
+      "a": "consistency",
+      "b": "earnings",
+      "n": 412,
+      "rho": -0.0555
+    },
+    {
+      "a": "consistency",
+      "b": "cashflow",
+      "n": 317,
+      "rho": -0.1398
+    },
+    {
+      "a": "consistency",
+      "b": "profitability",
+      "n": 315,
+      "rho": 0.0353
+    },
+    {
+      "a": "consistency",
+      "b": "growth",
+      "n": 440,
+      "rho": 0.024
+    },
+    {
+      "a": "consistency",
+      "b": "strength",
+      "n": 345,
+      "rho": -0.1062
+    },
+    {
+      "a": "acceleration",
+      "b": "compression",
+      "n": 448,
+      "rho": 0.0907
+    },
+    {
+      "a": "acceleration",
+      "b": "residual",
+      "n": 448,
+      "rho": -0.5842
+    },
+    {
+      "a": "acceleration",
+      "b": "reversal",
+      "n": 448,
+      "rho": -0.3623
+    },
+    {
+      "a": "acceleration",
+      "b": "earnings",
+      "n": 412,
+      "rho": -0.1322
+    },
+    {
+      "a": "acceleration",
+      "b": "cashflow",
+      "n": 317,
+      "rho": -0.0439
+    },
+    {
+      "a": "acceleration",
+      "b": "profitability",
+      "n": 315,
+      "rho": -0.0384
+    },
+    {
+      "a": "acceleration",
+      "b": "growth",
+      "n": 440,
+      "rho": 0.0232
+    },
+    {
+      "a": "acceleration",
+      "b": "strength",
+      "n": 345,
+      "rho": 0.1161
+    },
+    {
+      "a": "compression",
+      "b": "residual",
+      "n": 448,
+      "rho": 0.0577
+    },
+    {
+      "a": "compression",
+      "b": "reversal",
+      "n": 448,
+      "rho": -0.0578
+    },
+    {
+      "a": "compression",
+      "b": "earnings",
+      "n": 412,
+      "rho": -0.089
+    },
+    {
+      "a": "compression",
+      "b": "cashflow",
+      "n": 317,
+      "rho": 0.1007
+    },
+    {
+      "a": "compression",
+      "b": "profitability",
+      "n": 315,
+      "rho": -0.0186
+    },
+    {
+      "a": "compression",
+      "b": "growth",
+      "n": 440,
+      "rho": -0.0077
+    },
+    {
+      "a": "compression",
+      "b": "strength",
+      "n": 345,
+      "rho": -0.0578
+    },
+    {
+      "a": "residual",
+      "b": "reversal",
+      "n": 448,
+      "rho": -0.2695
+    },
+    {
+      "a": "residual",
+      "b": "earnings",
+      "n": 412,
+      "rho": 0.1243
+    },
+    {
+      "a": "residual",
+      "b": "cashflow",
+      "n": 317,
+      "rho": 0.0581
+    },
+    {
+      "a": "residual",
+      "b": "profitability",
+      "n": 315,
+      "rho": 0.0355
+    },
+    {
+      "a": "residual",
+      "b": "growth",
+      "n": 440,
+      "rho": -0.1027
+    },
+    {
+      "a": "residual",
+      "b": "strength",
+      "n": 345,
+      "rho": -0.2574
+    },
+    {
+      "a": "reversal",
+      "b": "earnings",
+      "n": 412,
+      "rho": 0.148
+    },
+    {
+      "a": "reversal",
+      "b": "cashflow",
+      "n": 317,
+      "rho": 0.0362
+    },
+    {
+      "a": "reversal",
+      "b": "profitability",
+      "n": 315,
+      "rho": 0.0195
+    },
+    {
+      "a": "reversal",
+      "b": "growth",
+      "n": 440,
+      "rho": 0.0387
+    },
+    {
+      "a": "reversal",
+      "b": "strength",
+      "n": 345,
+      "rho": -0.0795
+    },
+    {
+      "a": "earnings",
+      "b": "cashflow",
+      "n": 349,
+      "rho": 0.4512
+    },
+    {
+      "a": "earnings",
+      "b": "profitability",
+      "n": 327,
+      "rho": 0.2886
+    },
+    {
+      "a": "earnings",
+      "b": "growth",
+      "n": 458,
+      "rho": -0.1272
+    },
+    {
+      "a": "earnings",
+      "b": "strength",
+      "n": 358,
+      "rho": -0.134
+    },
+    {
+      "a": "cashflow",
+      "b": "profitability",
+      "n": 299,
+      "rho": -0.094
+    },
+    {
+      "a": "cashflow",
+      "b": "growth",
+      "n": 349,
+      "rho": -0.1719
+    },
+    {
+      "a": "cashflow",
+      "b": "strength",
+      "n": 318,
+      "rho": 0.03
+    },
+    {
+      "a": "profitability",
+      "b": "growth",
+      "n": 351,
+      "rho": -0.003
+    },
+    {
+      "a": "profitability",
+      "b": "strength",
+      "n": 320,
+      "rho": 0.0126
+    },
+    {
+      "a": "growth",
+      "b": "strength",
+      "n": 384,
+      "rho": -0.0649
+    }
+  ],
+  "model_pairs": [
+    {
+      "a": "Quality Momentum",
+      "b": "Momentum Pullback",
+      "n": 120,
+      "rho": 0.0273,
+      "shared": 0,
+      "union": 50
+    },
+    {
+      "a": "Quality Momentum",
+      "b": "Residual Momentum",
+      "n": 284,
+      "rho": 0.7124,
+      "shared": 7,
+      "union": 43
+    },
+    {
+      "a": "Quality Momentum",
+      "b": "Contrarian Recovery",
+      "n": 48,
+      "rho": -0.1417,
+      "shared": 2,
+      "union": 48
+    },
+    {
+      "a": "Quality Momentum",
+      "b": "Fundamental Value",
+      "n": 241,
+      "rho": 0.296,
+      "shared": 1,
+      "union": 49
+    },
+    {
+      "a": "Quality Momentum",
+      "b": "Defensive Compounders",
+      "n": 284,
+      "rho": 0.6556,
+      "shared": 9,
+      "union": 41
+    },
+    {
+      "a": "Quality Momentum",
+      "b": "Volatility Compression",
+      "n": 284,
+      "rho": -0.1311,
+      "shared": 2,
+      "union": 48
+    },
+    {
+      "a": "Quality Momentum",
+      "b": "Sector Rotation",
+      "n": 284,
+      "rho": 0.2562,
+      "shared": 2,
+      "union": 48
+    },
+    {
+      "a": "Quality Momentum",
+      "b": "Legacy",
+      "n": 132,
+      "rho": 0.0675,
+      "shared": 0,
+      "union": 50
+    },
+    {
+      "a": "Momentum Pullback",
+      "b": "Residual Momentum",
+      "n": 184,
+      "rho": -0.291,
+      "shared": 1,
+      "union": 49
+    },
+    {
+      "a": "Momentum Pullback",
+      "b": "Contrarian Recovery",
+      "n": 25,
+      "rho": -0.1885,
+      "shared": 0,
+      "union": 50
+    },
+    {
+      "a": "Momentum Pullback",
+      "b": "Fundamental Value",
+      "n": 105,
+      "rho": -0.3493,
+      "shared": 0,
+      "union": 50
+    },
+    {
+      "a": "Momentum Pullback",
+      "b": "Defensive Compounders",
+      "n": 120,
+      "rho": -0.0127,
+      "shared": 0,
+      "union": 50
+    },
+    {
+      "a": "Momentum Pullback",
+      "b": "Volatility Compression",
+      "n": 184,
+      "rho": 0.0013,
+      "shared": 0,
+      "union": 50
+    },
+    {
+      "a": "Momentum Pullback",
+      "b": "Sector Rotation",
+      "n": 183,
+      "rho": -0.1374,
+      "shared": 2,
+      "union": 48
+    },
+    {
+      "a": "Momentum Pullback",
+      "b": "Legacy",
+      "n": 177,
+      "rho": 0.776,
+      "shared": 16,
+      "union": 34
+    },
+    {
+      "a": "Residual Momentum",
+      "b": "Contrarian Recovery",
+      "n": 48,
+      "rho": -0.4489,
+      "shared": 1,
+      "union": 49
+    },
+    {
+      "a": "Residual Momentum",
+      "b": "Fundamental Value",
+      "n": 241,
+      "rho": -0.0157,
+      "shared": 1,
+      "union": 49
+    },
+    {
+      "a": "Residual Momentum",
+      "b": "Defensive Compounders",
+      "n": 284,
+      "rho": 0.1485,
+      "shared": 3,
+      "union": 47
+    },
+    {
+      "a": "Residual Momentum",
+      "b": "Volatility Compression",
+      "n": 448,
+      "rho": 0.0606,
+      "shared": 3,
+      "union": 47
+    },
+    {
+      "a": "Residual Momentum",
+      "b": "Sector Rotation",
+      "n": 440,
+      "rho": 0.4121,
+      "shared": 5,
+      "union": 45
+    },
+    {
+      "a": "Residual Momentum",
+      "b": "Legacy",
+      "n": 203,
+      "rho": -0.1578,
+      "shared": 2,
+      "union": 48
+    },
+    {
+      "a": "Contrarian Recovery",
+      "b": "Fundamental Value",
+      "n": 38,
+      "rho": 0.4676,
+      "shared": 3,
+      "union": 47
+    },
+    {
+      "a": "Contrarian Recovery",
+      "b": "Defensive Compounders",
+      "n": 48,
+      "rho": 0.3361,
+      "shared": 2,
+      "union": 48
+    },
+    {
+      "a": "Contrarian Recovery",
+      "b": "Volatility Compression",
+      "n": 48,
+      "rho": -0.1393,
+      "shared": 5,
+      "union": 45
+    },
+    {
+      "a": "Contrarian Recovery",
+      "b": "Sector Rotation",
+      "n": 48,
+      "rho": -0.2936,
+      "shared": 3,
+      "union": 47
+    },
+    {
+      "a": "Contrarian Recovery",
+      "b": "Legacy",
+      "n": 27,
+      "rho": -0.1493,
+      "shared": 0,
+      "union": 50
+    },
+    {
+      "a": "Fundamental Value",
+      "b": "Defensive Compounders",
+      "n": 241,
+      "rho": 0.5672,
+      "shared": 2,
+      "union": 48
+    },
+    {
+      "a": "Fundamental Value",
+      "b": "Volatility Compression",
+      "n": 241,
+      "rho": -0.1245,
+      "shared": 2,
+      "union": 48
+    },
+    {
+      "a": "Fundamental Value",
+      "b": "Sector Rotation",
+      "n": 241,
+      "rho": -0.1916,
+      "shared": 1,
+      "union": 49
+    },
+    {
+      "a": "Fundamental Value",
+      "b": "Legacy",
+      "n": 127,
+      "rho": -0.25,
+      "shared": 0,
+      "union": 50
+    },
+    {
+      "a": "Defensive Compounders",
+      "b": "Volatility Compression",
+      "n": 284,
+      "rho": -0.0359,
+      "shared": 2,
+      "union": 48
+    },
+    {
+      "a": "Defensive Compounders",
+      "b": "Sector Rotation",
+      "n": 284,
+      "rho": 0.0426,
+      "shared": 2,
+      "union": 48
+    },
+    {
+      "a": "Defensive Compounders",
+      "b": "Legacy",
+      "n": 132,
+      "rho": -0.0876,
+      "shared": 0,
+      "union": 50
+    },
+    {
+      "a": "Volatility Compression",
+      "b": "Sector Rotation",
+      "n": 440,
+      "rho": 0.3156,
+      "shared": 3,
+      "union": 47
+    },
+    {
+      "a": "Volatility Compression",
+      "b": "Legacy",
+      "n": 203,
+      "rho": -0.1552,
+      "shared": 1,
+      "union": 49
+    },
+    {
+      "a": "Sector Rotation",
+      "b": "Legacy",
+      "n": 203,
+      "rho": -0.2344,
+      "shared": 0,
+      "union": 50
+    }
+  ]
+}

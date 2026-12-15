@@ -379,7 +379,7 @@ const sectorCols = {
 function groups(options, discoveryMode = false) {
   $("body").innerHTML =
     (discoveryMode && report
-      ? `<p class="warning">Experimental · ${report.date} · ${report.version} · Alternate-session prices may contain filled quotes. Scores are unvalidated and do not predict a probability.</p>`
+      ? `<p class="warning">Experimental · ${report.date} · ${report.version} · Sampled every other session through t−1. Filled quotes may remain. SPY-only residuals retain sector risk. Annual filings lack verified release times. Zero reported debt may reflect missing data. Scores are unvalidated and do not predict a probability.</p>`
       : "") +
     '<article class="panel"><select id="group" aria-label="View">' +
     options.map((o) => "<option>" + esc(o[0]) + "</option>").join("") +

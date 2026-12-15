@@ -8,17 +8,17 @@ const report =
     : null;
 const hypotheses = {
   "Quality Momentum":
-    "Residual strength supported by operating margins and lower leverage.",
+    "Residual strength supported by operating margins and lower reported debt/equity.",
   "Momentum Pullback":
     "Positive 12–1 momentum above SMA200 with a recent residual dip.",
   "Residual Momentum":
-    "Stock-specific persistence after removing estimated SPY exposure.",
+    "Sampled SPY-only residuals retain sector and style exposure.",
   "Contrarian Recovery":
     "Deeper drawdowns with a positive 21-session change and a close above the sampled mean.",
   "Fundamental Value":
     "Annual earnings and cash generation relative to current market cap.",
   "Defensive Compounders":
-    "Operating profitability, lower variability and lower leverage.",
+    "Operating margin, sampled price stability and lower reported debt/equity.",
   "Volatility Compression":
     "Narrowing price fluctuations with directional participation.",
   "Sector Rotation":
@@ -36,11 +36,11 @@ const labels = {
   acceleration: "Momentum acceleration",
   compression: "Compression",
   consistency: "Trend consistency",
-  volume: "Signed volume",
+  volume: "Signed log relative volume",
   earnings: "Earnings yield",
   cashflow: "FCF yield",
   profitability: "Operating margin",
-  strength: "Low leverage",
+  strength: "Lower reported debt/equity",
   growth: "Revenue acceleration",
 };
 const experiments = Object.keys(hypotheses);
@@ -64,7 +64,7 @@ function explain(t) {
     `<p>${hypotheses[activeModel]}</p>
  <div class="scroll" tabindex="0"><table><thead><tr><th>Factor</th><th>Raw</th><th>Percentile</th><th>Weight</th><th>Points</th></tr></thead><tbody>${rows}</tbody></table></div>
  <p>Raw rates are decimals. Strength and stability use negative debt/equity and negative volatility. Contributions use unrounded ranks.</p>
- <b>Experimental score · ${decimal(report.scores[t][activeModel])}</b>
+ <b>Experimental score · ${report.version} · ${decimal(report.scores[t][activeModel])}</b>
  <p>Legacy Buy Score · ${fmt(report.scores[t].Legacy)}</p>
  <b>Experimental top 25 memberships</b><p>${memberships(t).join(" · ") || "None"}</p>
  <p>Models reuse inputs. Memberships are descriptive and do not measure independent evidence.</p>`,
@@ -184,7 +184,7 @@ function modelCards() {
     experiments
       .map(
         (m) =>
-          `<article class="panel"><em>Experimental · ${report?.eligible[m] ?? NA} eligible</em><h2>${m}</h2><p>${hypotheses[m]}</p>${report ? `<a href="#opportunities" data-model="${m}">View leaderboard →</a>` : "Scores unavailable"}</article>`,
+          `<article class="panel"><em>Experimental · ${report?.version ?? NA} · ${report?.eligible[m] ?? NA} eligible</em><h2>${m}</h2><p>${hypotheses[m]}</p>${report ? `<a href="#opportunities" data-model="${m}">View leaderboard →</a>` : "Scores unavailable"}</article>`,
       )
       .join("") +
     '<article class="panel"><em>Disabled</em><h2>Earnings Acceleration</h2><p>Timestamped estimates and surprises unavailable.</p></article></div>';
