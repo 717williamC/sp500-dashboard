@@ -1,5 +1,7 @@
 # IndexScope V2 launch runbook
 
+> **Superseded hosting instructions.** Use [OWNER_HOSTING.md](OWNER_HOSTING.md) for all deployment, access, credential and activation steps. The current package has no public Pages publisher. The original reviewed build and offline verification below remain the baseline.
+
 Prepared from quant-dashboard-v2 at e38d17a on 2026-12-15. Local release candidate only. No active V2 schedule, external repository creation, deployment, Quant Lab access or prospective recording.
 
 ## Destination and decision

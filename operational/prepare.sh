@@ -8,6 +8,8 @@ cd "$(dirname "$0")/.."
 umask 077
 mkdir "$dest"
 mkdir -p "$dest"/{app/{dashboard_v2,operational,research},.github/workflows}
+mkdir "$dest/owner"
+cp operational/owner/{package.json,package-lock.json,worker.mjs,test.mjs,wrangler.jsonc} "$dest/owner/"
 cp requirements-test.txt "$dest/app/"
 cp dashboard_v2/{__init__.py,build.py,contracts.py,index.tpl,style.css,app.js,research.js,discovery.js} "$dest/app/dashboard_v2/"
 cp operational/{__init__.py,export.py,sidecar.py,refresh.py,launch.py,movement.py,schedule.py,history.css,history.js} "$dest/app/operational/"
