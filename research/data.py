@@ -1,5 +1,5 @@
 """Offline P1 contracts. Session labels are local exchange dates without timezone."""
-from datetime import date, timedelta
+from datetime import date
 
 import numpy as np
 import pandas as pd
@@ -28,8 +28,9 @@ def membership(sessions, snapshots):
     return pd.DataFrame([{k: k in row for k in ids} for row in active], index=sessions)
 
 
-def filing_snapshot(companyfacts, session):
-    """Date-only SEC fallback. Defer signal-day filings until a later session."""
+def filing_snapshot(companyfacts, session, releases=None):
+    """Prefer public accession timestamps. Defer date-only filings one session."""
+    from .timebase import public
     cutoff = date.fromisoformat(session)
     facts = {}
     for ns, tags in companyfacts["facts"].items():
@@ -38,12 +39,10 @@ def filing_snapshot(companyfacts, session):
             units = {}
             for unit, rows in block["units"].items():
                 units[unit] = [
-                    row for row in rows if row.get("filed") and row.get("end")
-                    and date.fromisoformat(row["filed"]) < cutoff
-                    and date.fromisoformat(row["end"]) <= cutoff
+                    row for row in rows if public(row, session, releases or {})
                 ]
             facts[ns][tag] = {"units": units}
-    return fundamentals.extract({"facts": facts}, asof=str(cutoff - timedelta(days=1)))
+    return fundamentals.extract({"facts": facts}, asof=str(cutoff))
 
 
 def market_cap(raw_close, shares, splits):
