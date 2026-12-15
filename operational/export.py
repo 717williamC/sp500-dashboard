@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 
 from dashboard_v2 import build as ui, contracts as c
 from dashboard_v2.contracts import require
-import watchlist
+from .sidecar import write_full as write_full
 
 BASE = Path(__file__).resolve().parent
 PAGES = ("index", "fundamentals", "weekly", "watchlist")
@@ -16,26 +16,6 @@ FIELDS = "t name sector close score Q S"
 
 def pack(obj):
     return json.dumps(obj, allow_nan=False, separators=(",", ":")).encode()
-
-
-def write_full(path, payload, watch, risk, sugg):
-    """Only for the proposed opt-in producer hook. Never infer or append qualifiers."""
-    doc = dict(
-        schema="watchlist.full.v1",
-        asof=payload["asof"],
-        fund_asof=payload["fund_asof"],
-        rules=payload["rules"],
-    )
-    for name, items in (("watch", watch), ("risk", risk), ("sugg", sugg)):
-        require(
-            len(items) == payload[name + "_total"]
-            and items[: len(payload[name])] == payload[name],
-            "Producer slice",
-        )
-        doc[name] = items
-    raw = pack(doc)
-    with Path(path).open("xb") as stream:
-        stream.write(raw)
 
 
 TECH = "t n s c chg off rsi rv e ed m md a200 a50 stg sc mp pp mps rm mom r3 px ma"
@@ -51,22 +31,37 @@ def frozen_pins():
     }
 
 
+class SourceUnavailable(OSError):
+    """Only missing or timed-out reviewed input files."""
+
+
 def verified(folder, pins, tracking):
     names = {k + ".html" for k in PAGES} | {"track_record.json"}
-    if FULL in pins or (folder / FULL).exists():
+    require(type(pins) is dict, "Review pins must be an object")
+    if FULL in pins or (folder / FULL).exists() or (folder / FULL).is_symlink():
         names.add(FULL)
+    require(
+        type(pins) is dict
+        and all(
+            isinstance(h, str) and len(h) == 64 and set(h) <= set("0123456789abcdef")
+            for h in pins.values()
+        ),
+        "Invalid source pin",
+    )
     require(set(pins) == names, "Incomplete or unexpected review manifest")
     objects = {}
+    unavailable = []
     with TemporaryDirectory() as tmp:
         for key in sorted(names):
             path = tracking if key == "track_record.json" else folder / key
-            require(
-                not path.is_symlink()
-                and path.is_file()
-                and path.stat().st_size <= 32_000_000,
-                "Unsafe input",
-            )
-            raw = path.read_bytes()
+            require(not path.is_symlink(), "Unsafe input")
+            try:
+                size = path.stat().st_size
+                require(path.is_file() and size <= 32_000_000, "Unsafe input")
+                raw = path.read_bytes()
+            except (FileNotFoundError, TimeoutError):
+                unavailable.append(key)
+                continue
             require(c.digest(raw) == pins[key], f"Changed source {key}")
             if key.endswith(".html"):
                 tail = raw.decode().split("const D = ", 1)
@@ -80,6 +75,8 @@ def verified(folder, pins, tracking):
                 obj = c.decode(raw)
             pack(obj)
             objects[key] = obj
+        if unavailable:
+            raise SourceUnavailable(", ".join(unavailable))
         d = ui.capture(Path(tmp))
     c.validate_data(d)
     track = objects["track_record.json"]
@@ -134,11 +131,24 @@ def reconcile(d, watch, full):
     require(d["rules"] == dict(q=60, flags=1, rm=None), "New watch rules need review")
     funds = ui.by_ticker(d["funds"])
     expected = []
+    risks = []
     for t in d["equities"]:
         f = funds[t["t"]]
-        eligible, _, stage, trend = watchlist.qualifies(
-            dict(stage=t["stg"], a200=t["a200"], m50=t["m"]), f
+        quality = f["Quality"]
+        stage = t["stg"] == "Stage 2"
+        trend = t["a200"] is True and t["m"] is True
+        eligible = (
+            quality is not None
+            and quality >= 60
+            and (stage or trend)
+            and len(f["flags"]) <= 1
+            and "Losing money" not in f["flags"]
         )
+        if quality is not None and quality < 40 and t["stg"] == "Stage 4":
+            values = [
+                x for x in (quality, f["Strength"], f["Overall"]) if x is not None
+            ]
+            risks.append((t["t"], round(sum(values) / len(values))))
         if eligible:
             parts = [
                 f["Quality"],
@@ -193,6 +203,11 @@ def reconcile(d, watch, full):
         require(
             [ui.project(r, FIELDS) for r in full["watch"]] == expected,
             "Producer order, fields or scores",
+        )
+        risks.sort(key=lambda pair: pair[1])
+        require(
+            [(r["t"], r["score"]) for r in full["risk"]] == risks,
+            "Risk order or scores",
         )
         d["watch"] = expected
         d["suggested"] = ui.rows(full, "t name sector close Q S", "sugg")

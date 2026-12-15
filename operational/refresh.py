@@ -1,6 +1,7 @@
 """Manual local builds. Never update production or dashboard_v2/dist."""
 
 import argparse
+from contextlib import contextmanager
 import base64
 from datetime import datetime, timezone, date
 import fcntl
@@ -12,7 +13,7 @@ import tempfile
 
 from dashboard_v2 import build as ui, contracts as c
 from research import discovery
-from .export import BASE, exports, frozen_pins, pack, require
+from .export import SourceUnavailable, BASE, exports, frozen_pins, pack, require
 
 MODEL = "descriptive-sampled-v1"
 FAIL = b"<!doctype html><title>IndexScope unavailable</title><h1>Refresh incomplete</h1><p>No current data. Check the local validation log. Archived views are for comparison only.</p>"
@@ -66,6 +67,10 @@ def render(data):
             "Local research exports. Publication times unavailable.",
         ),
         ("Event study uses the window end.", "Model scores are descriptive only."),
+        (
+            'age > limit ? "Stale" : "Recent"',
+            'age > limit || D.monitor.fallback ? "Stale" : "Recent"',
+        ),
         ("return issues;", "return issues.concat(D.monitor.alerts);"),
         (" confirmed producer qualifiers.", " reconciled producer qualifiers."),
         (
@@ -103,6 +108,13 @@ def render(data):
         ("@DATA@", ui.encode(data)),
     ]:
         template = replace_once(template, old, new)
+    require(
+        not re.search(
+            r"(?i)(?:/workspace/|/home/|-----BEGIN [A-Z ]*PRIVATE KEY|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_|sk-[a-zA-Z0-9_-]{24,}|(?:password|token|api[_-]?key|authorization)\s*[=:]\s*[^\s]{6,}|[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,})",
+            template,
+        ),
+        "Sensitive output blocked",
+    )
     return template.encode()
 
 
@@ -119,7 +131,16 @@ def history(root):
             not folder.is_symlink() and re.fullmatch("[a-f0-9]{64}", folder.name),
             "Unsafe version directory",
         )
-        item = c.decode((folder / "record.json").read_bytes())
+        record = folder / "record.json"
+        require(not record.is_symlink(), "Unsafe record")
+        raw = record.read_bytes()
+        item = c.decode(raw)
+        require(raw == pack(item), "Changed record")
+        require(
+            set(item["artifacts"])
+            == {k + ".json" for k in c.LAYOUT} | {"models.json", "index.html"},
+            "Incomplete archive",
+        )
         require(folder.name == c.digest(pack(item)), "History integrity")
         for path, h in item["artifacts"].items():
             require(
@@ -129,11 +150,19 @@ def history(root):
                 "Changed artifact",
             )
         result.append(dict(item, id=folder.name))
-    return sorted(result, key=lambda r: r["created"], reverse=True)
+    result.sort(key=lambda r: r["created"], reverse=True)
+    catalog = root / ".catalog"
+    require(not catalog.is_symlink(), "Unsafe catalog")
+    if result or catalog.exists():
+        require(
+            catalog.exists()
+            and c.decode(catalog.read_bytes()) == [r["id"] for r in result],
+            "History inventory mismatch",
+        )
+    return result
 
 
-def stage(root, folder, pins, tracker):
-    previous = history(root)
+def stage(root, folder, pins, tracker, previous):
     d, docs = exports(folder, pins, tracker)
     report = compute(d, docs)
     prior = previous[0] if previous else None
@@ -247,19 +276,18 @@ def stage(root, folder, pins, tracker):
         dest = root / "versions" / version
         require(not dest.exists(), "Version exists")
         stage.rename(dest)
+    write(root / ".catalog", pack([version] + [r["id"] for r in previous]))
+    write(root / ".active", version.encode())
     write(root / "index.html", current)
     return version
 
 
-def refresh(root, folder, review=None):
+@contextmanager
+def locked(root):
     require(not root.is_symlink(), "Unsafe output")
     root = root.resolve()
     require(
-        not folder.resolve().is_relative_to(root) and root != folder.resolve(),
-        "Separate feed from output",
-    )
-    require(
-        not root.is_relative_to(BASE.parent) or root == BASE / "local",
+        not root.is_relative_to(BASE.parent) or root == BASE / "private",
         "Use an isolated output directory",
     )
     root.mkdir(exist_ok=True, parents=True)
@@ -275,22 +303,80 @@ def refresh(root, folder, review=None):
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         write(root / "index.html", FAIL)
         (root / "versions").mkdir(exist_ok=True)
+        yield root, history(root)
+
+
+def show_archive(root, version, reason):
+    records = history(root)
+    selected = next((r for r in records if r["id"] == version), None)
+    require(selected is not None, "Unknown archive")
+    raw = (root / "versions" / version / "index.html").read_bytes()
+    require(c.digest(raw) == selected["artifacts"]["index.html"], "Changed view")
+    # Render a clean root view from the verified embedded data. No file paths in warnings.
+    start = '<script type="application/json" id="snapshot">'
+    data = c.decode(raw.decode().split(start, 1)[1].split("</script>", 1)[0])
+    require(data["technical"] == selected["asof"], "Archive date")
+    warning = (
+        f"{reason} · STALE · Last verified snapshot {data['technical']} · Not current"
+    )
+    data["monitor"].update(
+        archived=False,
+        history=[r for r in records if r["id"] != version],
+        fallback=warning,
+    )
+    data["monitor"]["alerts"].insert(0, warning)
+    write(root / ".active", version.encode())
+    write(root / "index.html", render(data))
+
+
+def rollback(root, version):
+    with locked(root) as (root, _):
+        show_archive(root, version, "Manual rollback")
+
+
+def refresh(root, folder, review=None):
+    require(
+        not folder.resolve().is_relative_to(root.resolve())
+        and not root.resolve().is_relative_to(folder.resolve()),
+        "Separate feed from output",
+    )
+    with locked(root) as (root, previous):
+        active = root / ".active"
+        if previous:
+            require(
+                not active.is_symlink()
+                and active.read_text() in {r["id"] for r in previous},
+                "Invalid active revision",
+            )
         if review is None:
             pins = frozen_pins()
             tracker = BASE.parent / "track_record.json"
         else:
             require(
-                not review.resolve().is_relative_to(folder.resolve()),
+                not review.is_symlink()
+                and not review.resolve().is_relative_to(folder.resolve()),
                 "Keep review outside feed",
             )
             pins = c.decode(review.read_bytes())
             tracker = folder / "track_record.json"
-        return stage(root, folder, pins, tracker)
+        try:
+            return stage(root, folder, pins, tracker, previous)
+        except SourceUnavailable:
+            if previous:
+                show_archive(root, active.read_text(), "Refresh failed")
+            raise
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("folder", type=Path)
+    parser.add_argument("folder", type=Path, nargs="?")
     parser.add_argument("--review", type=Path)
+    parser.add_argument("--root", type=Path, default=BASE / "private")
+    parser.add_argument("--rollback")
     args = parser.parse_args()
-    print(refresh(BASE / "local", args.folder, args.review))
+    if args.rollback and not args.folder and not args.review:
+        rollback(args.root, args.rollback)
+    elif args.folder and not args.rollback:
+        print(refresh(args.root, args.folder, args.review))
+    else:
+        parser.error("Choose a feed directory or --rollback VERSION")

@@ -6,7 +6,7 @@
                 "rules": {"q": WATCH_MIN_QUALITY, "rq": RISK_MAX_QUALITY, "flags": MAX_FLAGS, "rm": rm_cut, "rmlabel": decision.get("label")}}
 +    # Private, create-only export. No output unless explicitly configured.
 +    if os.environ.get("INDEXSCOPE_FULL_WATCHLIST"):
-+        from operational.export import write_full
++        from operational.sidecar import write_full
 +        write_full(os.environ["INDEXSCOPE_FULL_WATCHLIST"], payload, watch, risk, sugg)
      html = PAGE.replace("__DATA__", json.dumps(payload, default=str).replace("</", "<\\/"))
      with open(out, "w", encoding="utf-8") as fh:

@@ -18,3 +18,8 @@
   max-height: 320px;
   overflow: auto;
 }
+#health.recovery {
+  color: white;
+  background: #922b20;
+  font-weight: 700;
+}

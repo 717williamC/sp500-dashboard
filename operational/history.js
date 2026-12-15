@@ -48,3 +48,8 @@
     refreshHealth();
   }
 }
+if (D.monitor.fallback) {
+  $("versions").querySelector("summary").textContent =
+    "Recovery view · Snapshot history & methodology";
+  $("health").classList.add("recovery");
+}

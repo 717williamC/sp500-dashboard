@@ -2,7 +2,7 @@ const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const root = path.resolve(process.argv[2] || path.join(__dirname, "local"));
+const root = path.resolve(process.argv[2] || path.join(__dirname, "private"));
 (async () => {
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM || "/usr/bin/chromium",
@@ -30,6 +30,10 @@ const root = path.resolve(process.argv[2] || path.join(__dirname, "local"));
           h1,
         );
       };
+      if (process.argv[3]) {
+        assert.ok((await p.innerText("#health")).includes(process.argv[3]));
+        assert.equal(await p.locator("#health.recovery").count(), 1);
+      }
       await route("opportunities", "Top Opportunities");
       assert.match(await p.innerText("#content"), /descriptive-sampled-v1/);
       assert.match(

@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 from .export import BASE, PAGES, FULL, TECH, FUND, ETF, write_full, pack, c, ui, exports
-from .refresh import refresh, history
+from .refresh import refresh, history, rollback, SourceUnavailable
 
 
 class Refresh(unittest.TestCase):
@@ -80,16 +80,34 @@ class Refresh(unittest.TestCase):
             ui.project(x, "t name sector close score Q S")
             for x in ui.reconstruct(self.d)
         ]
+        risks = []
+        funds = ui.by_ticker(self.d["funds"])
+        for t in self.feed[0]["rows"]:
+            f = funds[t["t"]]
+            if f["Quality"] is not None and f["Quality"] < 40 and t["stg"] == "Stage 4":
+                values = [
+                    f[k] for k in ("Quality", "Strength", "Overall") if f[k] is not None
+                ]
+                risks.append(dict(t=t["t"], score=round(sum(values) / len(values))))
+        risks.sort(key=lambda r: r["score"])
+        self.assertEqual(len(risks), 50)
+        watch.update(risk=risks[:40], risk_total=len(risks))
         target = self.folder / FULL
-        write_full(target, watch, full, [], watch["sugg"])
+        write_full(target, watch, full, risks, watch["sugg"])
         with self.assertRaises(FileExistsError):
-            write_full(target, watch, full, [], watch["sugg"])
+            write_full(target, watch, full, risks, watch["sugg"])
         self.save()
         data, docs = exports(self.folder, self.pins, self.tracker)
         self.assertTrue(data["confirmed"])
         self.assertEqual(len(data["watch"]), 69)
         self.assertEqual(docs["watchlist"]["coverage"], "complete")
         doc = c.decode(target.read_bytes())
+        doc["risk"][-1]["score"] += 1
+        target.write_bytes(pack(doc))
+        self.save()
+        with self.assertRaisesRegex(ValueError, "Risk order"):
+            self.run_refresh()
+        doc["risk"][-1]["score"] -= 1
         doc["watch"][-1]["score"] = 0
         target.write_bytes(pack(doc))
         self.save()
@@ -129,6 +147,39 @@ class Refresh(unittest.TestCase):
         (folder / "models.json").write_bytes(b"{}")
         with self.assertRaisesRegex(ValueError, "Changed artifact"):
             self.run_refresh()
+
+    def test_recovery(self):
+        key = self.run_refresh()
+        self.feed[2]["reports"][0]["summary"] = ["second revision"]
+        self.save()
+        second = self.run_refresh()
+        view = self.out / "index.html"
+        rollback(self.out, key)
+        self.assertIn("Manual rollback", view.read_text())
+        self.assertNotIn("second revision", view.read_text())
+        self.tracker.unlink()
+        with self.assertRaises(SourceUnavailable):
+            self.run_refresh()
+        self.assertTrue(
+            "Refresh failed" in view.read_text() and "STALE" in view.read_text()
+        )
+        self.assertNotIn("second revision", view.read_text())
+        self.assertEqual([x["id"] for x in history(self.out)], [second, key])
+        (self.folder / "weekly.html").write_bytes(b"changed")
+        with self.assertRaisesRegex(ValueError, "Changed source"):
+            self.run_refresh()
+        self.assertIn("Refresh incomplete", view.read_text())
+        (self.out / ".catalog").write_bytes(b"[]")
+        with self.assertRaisesRegex(ValueError, "inventory"):
+            rollback(self.out, second)
+        self.assertIn("Refresh incomplete", view.read_text())
+
+    def test_secret(self):
+        self.feed[2]["reports"][0]["summary"] = ["token=private-test-credential"]
+        self.save()
+        with self.assertRaisesRegex(ValueError, "Sensitive"):
+            self.run_refresh()
+        self.assertNotIn("private-test", (self.out / "index.html").read_text())
 
     def test_schema(self):
         for obj, key, value in [
