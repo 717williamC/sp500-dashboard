@@ -368,6 +368,21 @@ def build():
     out.mkdir(exist_ok=True)
     try:
         combined = verified_inputs(args.pages, args.exports, args.manifest)
+        if not args.exports:
+            raw = (HERE / "experimental.json").read_bytes()
+            contracts.require(
+                contracts.digest(raw)
+                == "e56ba77222b75227f83b06eaa68530f2dd468c169204e3f7076eec2a607c4b1a",
+                "Experimental report digest",
+            )
+            report = contracts.decode(raw)
+            contracts.require(
+                report["inputs"] == combined["hashes"]
+                and report["date"] == combined["technical"]
+                and set(report["scores"]) == set(by_ticker(combined["equities"])),
+                "Unmatched ranking inputs",
+            )
+            combined["experimental"] = report
         payload = encode(combined)
     except (
         ValueError,
@@ -388,7 +403,11 @@ def build():
     html = template.replace("@CSS@", (HERE / "style.css").read_text())
     html = html.replace(
         "@JS@",
-        (HERE / "app.js").read_text() + "\n" + (HERE / "research.js").read_text(),
+        (HERE / "app.js").read_text()
+        + "\n"
+        + (HERE / "discovery.js").read_text()
+        + "\n"
+        + (HERE / "research.js").read_text(),
     ).replace("@DATA@", payload)
     (out / "provenance.json").write_text(encode(combined["provenance"]) + "\n")
     if combined["confirmed"]:

@@ -227,7 +227,7 @@ function overview() {
  <div class="breadth"><div class="ring" style="--n:${num(b.a200) ? b.a200 : 0}%"><strong>${num(b.a200) ? b.a200 + "%" : "N/A"}</strong></div><div><b>Above 200-day SMA</b><p>Share of screened stocks</p></div></div>
  ${meter("Above 50-day SMA", b.a50)}${meter("50-day above 200-day", b.m50)}${meter("8-day above 21-day EMA", b.e821)}
  <div class="between">52-week highs / lows · ${fmt(D.hl)}d <b>${fmt(b.hi)} / ${fmt(b.lo)}</b></div></article>
- <article class="panel"><div class="between"><h2>Top opportunities</h2><a href="#opportunities">View all →</a></div>
+ <article class="panel"><div class="between"><h2>Legacy leaders</h2><a href="#opportunities">Explore models →</a></div>
  <p>Legacy Buy Score · Ranked screen only</p>${
    legacy
      .slice(0, 5)
@@ -353,6 +353,8 @@ function table(data, cols) {
                 if (["close", "c"].includes(k)) v = money(x);
                 if (["chg", "avg", "r1", "r3", "r12"].includes(k))
                   v = change(x);
+                if (k === "breakdown")
+                  v = `<button class="points" data-score="${esc(x)}" aria-label="Explain ${esc(x)}">Details</button>`;
                 return "<td>" + v + "</td>";
               })
               .join("") +
@@ -374,26 +376,22 @@ const sectorCols = {
   r3: "63d %",
   r12: "252d %",
 };
-function groups(options) {
+function groups(options, discoveryMode = false) {
   $("body").innerHTML =
+    (discoveryMode && report
+      ? `<p class="warning">Experimental · ${report.date} · ${report.version} · Alternate-session prices may contain filled quotes. Scores are unvalidated and do not predict a probability.</p>`
+      : "") +
     '<article class="panel"><select id="group" aria-label="View">' +
     options.map((o) => "<option>" + esc(o[0]) + "</option>").join("") +
-    '</select><p id="note"></p><div id="table"></div></article>';
+    '</select><p id="note"></p><div id="discovery"></div><div id="table"></div></article>';
   $("group").onchange = () => {
-    const [, rows, cols, note] = options[$("group").selectedIndex];
+    const [, rows, cols, note, model] = options[$("group").selectedIndex];
     $("note").textContent = note;
-    table(rows, cols);
+    leaderboard(rows, cols, model);
   };
+  if (discoveryMode && report) $("group").value = activeModel;
   $("group").onchange();
 }
-const models = [
-  "Quality Momentum",
-  "Momentum Pullback",
-  "Contrarian Recovery",
-  "Fundamental Value",
-  "Earnings Acceleration",
-  "Defensive Compounders",
-];
 function render() {
   if (location.hash.startsWith("#company/")) {
     let names = [];
@@ -425,11 +423,13 @@ function render() {
     );
   const note = [
     stamp(0) + " · " + stamp(1),
-    "Published legacy lists · No validated V2 ranking",
+    report
+      ? "Experimental leaderboards · " + stamp(0) + " · " + stamp(2)
+      : "Experimental rankings unavailable · Legacy lists only",
     stamp(0),
     stamp(2) + " · " + stamp(3),
     stamp(1),
-    "Proposed hypotheses · No validated signals or performance",
+    "Experimental hypotheses · No validated signals or performance",
     stamp(9),
     stamp(8),
   ][i];
@@ -451,81 +451,85 @@ function render() {
       );
       break;
     case 1:
-      groups([
+      groups(
         [
-          "Legacy Buy Score",
-          legacy.map((r) => ({
-            ...r,
-            Quality: fundamental.get(r.t)?.Quality,
-            Value: fundamental.get(r.t)?.Value,
-            Strength: fundamental.get(r.t)?.Strength,
-            Growth: fundamental.get(r.t)?.Growth,
-          })),
-          {
-            t: "Ticker",
-            n: "Company",
-            sc: "Legacy Buy Score",
-            mp: "Momentum pctile",
-            pp: "Pullback pctile",
-            s: "Sector",
-            Quality: "Quality",
-            Value: "Value",
-            Strength: "Strength",
-            Growth: "Growth",
-          },
-          stamp(0) +
-            " · " +
-            stamp(2) +
-            " · All scored names. Legacy uptrend filter with equal momentum and pullback percentile weights. Scores are not probabilities.",
+          ...discovery(),
+          [
+            "Legacy Buy Score",
+            legacy.map((r) => ({
+              ...r,
+              Quality: fundamental.get(r.t)?.Quality,
+              Value: fundamental.get(r.t)?.Value,
+              Strength: fundamental.get(r.t)?.Strength,
+              Growth: fundamental.get(r.t)?.Growth,
+            })),
+            {
+              t: "Ticker",
+              n: "Company",
+              sc: "Legacy Buy Score",
+              mp: "Momentum pctile",
+              pp: "Pullback pctile",
+              s: "Sector",
+              Quality: "Quality",
+              Value: "Value",
+              Strength: "Strength",
+              Growth: "Growth",
+            },
+            stamp(0) +
+              " · " +
+              stamp(2) +
+              " · All scored names. Legacy uptrend filter with equal momentum and pullback percentile weights. Scores are not probabilities.",
+          ],
+          [
+            "Watchlist",
+            D.watch,
+            watchCols,
+            stamp(5) +
+              " · " +
+              stamp(6) +
+              " · " +
+              D.watch.length +
+              " of " +
+              (D.watchTotal ?? NA) +
+              (D.confirmed
+                ? " confirmed producer qualifiers. Separate watch score."
+                : " published qualifiers. Partial export. Separate watch score."),
+          ],
+          ...(D.confirmed
+            ? []
+            : [
+                [
+                  "Reconstructed watchlist",
+                  D.reconstructed,
+                  { ...watchCols, origin: "Evidence" },
+                  D.reconstructed.length
+                    ? stamp(5) +
+                      " · " +
+                      D.reconstructed.length +
+                      " rule matches. " +
+                      D.watch.length +
+                      " published, " +
+                      (D.reconstructed.length - D.watch.length) +
+                      " reconstructed only. No independent confirmation of remaining identities."
+                    : "Unavailable · Rule or source reconciliation incomplete.",
+                ],
+              ]),
+          [
+            "Insider screen",
+            D.suggested,
+            {
+              t: "Ticker",
+              name: "Company",
+              sector: "Sector",
+              close: "Close",
+              Q: "Quality",
+              S: "Strength",
+            },
+            stamp(7) + " · Legacy screen only",
+          ],
         ],
-        [
-          "Watchlist",
-          D.watch,
-          watchCols,
-          stamp(5) +
-            " · " +
-            stamp(6) +
-            " · " +
-            D.watch.length +
-            " of " +
-            (D.watchTotal ?? NA) +
-            (D.confirmed
-              ? " confirmed producer qualifiers. Separate watch score."
-              : " published qualifiers. Partial export. Separate watch score."),
-        ],
-        ...(D.confirmed
-          ? []
-          : [
-              [
-                "Reconstructed watchlist",
-                D.reconstructed,
-                { ...watchCols, origin: "Evidence" },
-                D.reconstructed.length
-                  ? stamp(5) +
-                    " · " +
-                    D.reconstructed.length +
-                    " rule matches. " +
-                    D.watch.length +
-                    " published, " +
-                    (D.reconstructed.length - D.watch.length) +
-                    " reconstructed only. No independent confirmation of remaining identities."
-                  : "Unavailable · Rule or source reconciliation incomplete.",
-              ],
-            ]),
-        [
-          "Insider screen",
-          D.suggested,
-          {
-            t: "Ticker",
-            name: "Company",
-            sector: "Sector",
-            close: "Close",
-            Q: "Quality",
-            S: "Strength",
-          },
-          stamp(7) + " · Legacy screen only",
-        ],
-      ]);
+        true,
+      );
       break;
     case 2:
       groups([
@@ -596,15 +600,7 @@ function render() {
       ]);
       break;
     case 5:
-      $("body").innerHTML =
-        '<div class="models">' +
-        models
-          .map(
-            (m, j) =>
-              `<article class="panel"><em>${j === 4 ? "Unavailable" : "Experimental"} · ${"ABCDEF"[j]}</em><h2>${m}</h2><p>${j === 4 ? "Timestamped estimates unavailable." : "Independent validation required."} Scores unavailable.</p></article>`,
-          )
-          .join("") +
-        "</div>";
+      modelCards();
       break;
     case 6:
       $("body").innerHTML =
@@ -637,6 +633,7 @@ document.addEventListener("click", (e) => {
   if (!e.target.closest("#menu")) menu(false);
   const b = e.target.closest("[data-t]");
   if (b) drill(b.dataset.t);
+  if (e.target.dataset.score) explain(e.target.dataset.score);
 });
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && $("rail").classList.contains("open")) {

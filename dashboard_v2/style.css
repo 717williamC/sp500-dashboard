@@ -620,3 +620,27 @@ dialog::backdrop {
 .contrast p:last-child {
   margin-bottom: 0;
 }
+.weights {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.weights em {
+  color: #075c54;
+  background: #e2f5ef;
+}
+.points {
+  color: var(--teal);
+  font-weight: bold;
+}
+#discovery select {
+  width: auto;
+  max-width: 100%;
+}
+#discovery label {
+  max-width: 100%;
+}
+dialog:has(.scroll) {
+  width: min(94%, 640px);
+}

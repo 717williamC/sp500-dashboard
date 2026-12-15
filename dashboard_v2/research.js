@@ -148,6 +148,7 @@ function company(names) {
  <p>Current ticker lookup only. Historical identity and filing availability unverified. Source dates have no intraday timestamps.</p>
  ${second ? comparison(names) : ""}
  <p>Historical company trends unavailable · No verified dated share-class series.</p>
+ ${modelProfile(names)}
  ${formula}
  <div class="models">${Object.keys(values[0])
    .map(

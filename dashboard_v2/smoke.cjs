@@ -72,6 +72,8 @@ const fs = require("node:fs");
           await page.waitForSelector("#primary");
           assert.match(await page.innerText("#content"), /Legacy Buy Score/);
           assert.equal(await page.inputValue("#primary"), "MMM");
+          await page.click("summary:text('Experimental scores')");
+          assert.match(await page.innerText("#content"), /Quality Momentum/);
           await page.fill("#primary", "MPC");
           await page.press("#primary", "Enter");
           await page.waitForFunction(
@@ -123,12 +125,54 @@ const fs = require("node:fs");
           await page.selectOption("#group", { label: "Golden Cross" });
         }
         if (id === "opportunities") {
-          await page.selectOption("#sector", { label: "Energy" });
-          await page.fill("#floor", "92");
-          assert((await page.locator("tbody tr").count()) >= 2);
+          assert.equal(await page.inputValue("#group"), "Quality Momentum");
+          for (const m of [
+            "Quality Momentum",
+            "Momentum Pullback",
+            "Residual Momentum",
+            "Contrarian Recovery",
+            "Fundamental Value",
+            "Defensive Compounders",
+            "Volatility Compression",
+            "Sector Rotation",
+          ]) {
+            await page.selectOption("#group", { label: m });
+            assert((await page.locator("#table tbody tr").count()) >= 25);
+          }
+          await page.selectOption("#modelSector", { label: "Energy" });
           assert(
             await page
-              .locator("tbody tr")
+              .locator("#table tbody tr")
+              .evaluateAll((rows) =>
+                rows.every((r) => r.cells[6].innerText === "Energy"),
+              ),
+          );
+          await page.selectOption("#modelSector", { label: "All sectors" });
+          await page.selectOption("#group", { label: "Quality Momentum" });
+          await page.click(".points");
+          assert.match(await page.innerText("dialog"), /Residual momentum/);
+          await page.keyboard.press("Escape");
+          await page.evaluate(() => window.scrollTo(0, 0));
+          await page.screenshot({
+            path: path.resolve(
+              __dirname,
+              "dist",
+              "discovery-" + width + ".png",
+            ),
+          });
+          await page.selectOption("#group", { label: "Model overlap" });
+          assert.equal(await page.locator("#table tbody tr").count(), 36);
+          await page.selectOption("#group", { label: "Factor correlations" });
+          assert.equal(await page.locator("#table tbody tr").count(), 136);
+          await page.selectOption("#group", { label: "Cross-model agreement" });
+          assert.match(await page.innerText("#body"), /correlated/);
+          await page.selectOption("#group", { label: "Legacy Buy Score" });
+          await page.selectOption("#sector", { label: "Energy" });
+          await page.fill("#floor", "92");
+          assert((await page.locator("#table tbody tr").count()) >= 2);
+          assert(
+            await page
+              .locator("#table tbody tr")
               .evaluateAll((rows) =>
                 rows.every(
                   (r) =>
@@ -140,9 +184,11 @@ const fs = require("node:fs");
           await page.selectOption("#group", {
             label: "Reconstructed watchlist",
           });
-          assert.equal(await page.locator("tbody tr").count(), 69);
+          assert.equal(await page.locator("#table tbody tr").count(), 69);
           assert.equal(
-            await page.locator("tbody tr:has-text('Reconstructed')").count(),
+            await page
+              .locator("#table tbody tr:has-text('Reconstructed')")
+              .count(),
             29,
           );
           await page.selectOption("#group", { label: "Watchlist" });
@@ -158,7 +204,7 @@ const fs = require("node:fs");
         if (id === "sectors")
           assert.match(await page.innerText("#body"), /21d vs SPY/);
         if (id === "models")
-          assert.equal(await page.locator(".models article").count(), 6);
+          assert.equal(await page.locator(".models article").count(), 9);
         if (id === "lab")
           assert.match(
             await page.innerText("#body"),
