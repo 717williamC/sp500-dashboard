@@ -1,0 +1,17 @@
+ticker,cik,share_class,security,valid_from,valid_to,status,evidence,source,column
+BRK.B,0001067983,B,1067983-B,2010-01-22,2020-04-01,verified,https://www.sec.gov/Archives/edgar/data/1067983/000119312511048914/d10k.htm,brk,BRK-B
+BF.B,0000014693,B,14693-B,2010-01-04,2020-04-01,verified,https://www.sec.gov/Archives/edgar/data/14693/000001469311000044/form10-k.htm,old,BF.B
+BBT,0000092230,common,92230-common,2010-01-04,2019-12-05,verified,https://www.sec.gov/Archives/edgar/data/92230/000119312512081457/d282790d10k.htm,old,BBT
+TFC,0000092230,common,92230-common,2019-12-09,2020-04-01,verified,https://www.sec.gov/Archives/edgar/data/92230/000119312519308844/d841243d8k.htm,,
+STI,0000750556,common,750556-common,2010-01-04,2019-12-05,verified,https://www.sec.gov/Archives/edgar/data/750556/000119312519308629/d808889d8k.htm,old,STI
+CBS,0000813828,B,813828-B,2010-01-04,2019-12-03,verified,https://www.sec.gov/Archives/edgar/data/813828/000104746912001373/a2207377z10-k.htm,old,CBS
+VIAC,0000813828,B,813828-B,2019-12-05,2020-04-01,verified,https://www.sec.gov/Archives/edgar/data/813828/000119312519306334/d842322d8k.htm,,
+VIAB,0001339947,B,1339947-B,2010-01-04,2019-12-03,verified,https://www.sec.gov/Archives/edgar/data/1339947/000119312512471870/d435374d10k.htm,old,VIAB
+CELG,0000816284,common,816284-common,2010-01-04,2019-11-19,verified,https://www.sec.gov/Archives/edgar/data/816284/000104746912001293/a2207399z10-k.htm,old,CELG
+APC,0000773910,common,773910-common,2010-01-04,2019-08-07,verified,https://www.sec.gov/Archives/edgar/data/773910/000095015719000863/form8k.htm,old,APC
+RHT,0001087423,common,1087423-common,2010-01-04,2019-07-08,verified,https://www.sec.gov/Archives/edgar/data/1087423/000119312512182074/d301497d10k.htm,old,RHT
+BHGE,0001701605,A,1701605-A,2017-07-06,2019-10-17,verified,https://www.sec.gov/Archives/edgar/data/1701605/000170160519000058/bhge-2019063010xq.htm,base,BKR
+BKR,0001701605,A,1701605-A,2019-10-18,2020-04-01,verified,https://www.sec.gov/Archives/edgar/data/1701605/000095010319013957/dp114144_8k.htm,base,BKR
+KORS,0001530721,ordinary,1530721-ordinary,2011-12-15,2018-12-31,verified,https://www.sec.gov/Archives/edgar/data/1530721/000119312513239625/d494652d10k.htm,base,CPRI
+CPRI,0001530721,ordinary,1530721-ordinary,2019-01-02,2020-04-01,verified,https://www.sec.gov/Archives/edgar/data/1530721/000119312518362322/d653406d8k.htm,base,CPRI
+RHI,0000315213,common,315213-common,2010-01-04,2020-04-01,verified,https://www.sec.gov/Archives/edgar/data/315213/000162828019001488/rhi10k123118.htm,bulk,RHI

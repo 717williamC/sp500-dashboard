@@ -1,0 +1,29 @@
+subject,status,finding,evidence,treatment,retrieved_utc
+KORS/CPRI,verified,Ordinary shares traded as KORS from 2011-12-15,https://www.sec.gov/Archives/edgar/data/1530721/000119312513239625/d494652d10k.htm,One security; archive CPRI independently compared with KORS,2026-12-15
+KORS/CPRI,verified,Corporate name effective 2018-12-31; CPRI trading starts 2019-01-02,https://www.sec.gov/Archives/edgar/data/1530721/000119312518362322/d653406d8k.htm,Normalize retrospective member labels and collapse duplicate,2026-12-15
+CPRI,verified,NYSE CPRI ordinary shares,https://www.sec.gov/Archives/edgar/data/1530721/000153072119000023/cpri0330201910-k.htm,Same issuer and class,2026-12-15
+BRK.B,verified,NYSE Class B; 50 for 1 effective 2010-01-21,https://www.sec.gov/Archives/edgar/data/1067983/000119312511048914/d10k.htm,Use post-split closes only,2026-12-15
+BRK.B,verified,No cash dividend since 1967 through report date,https://www.sec.gov/Archives/edgar/data/1067983/000156459021009611/brka-10k_20201231.htm,No dividend addition,2026-12-15
+BF.B,verified,Nonvoting Class B NYSE BFB,https://www.sec.gov/Archives/edgar/data/14693/000001469319000099/bfb-2019430x10kapril.htm,Use dividend and split adjusted Class B only,2026-12-15
+BBT,verified,BBT common on NYSE before deal,https://www.sec.gov/Archives/edgar/data/92230/000009223019000046/form10-q2q19.htm,No TFC price substitution,2026-12-15
+BBT/STI,verified,Merger effective 2019-12-06; BB&T became Truist TFC; 1.295 shares per eligible STI,https://www.sec.gov/Archives/edgar/data/92230/000119312519308844/d841243d8k.htm,No inferred settlement or fractional cash,2026-12-15
+STI,verified,SunTrust common STI; exchange and fractional cash rights,https://www.sec.gov/Archives/edgar/data/750556/000119312519308629/d808889d8k.htm,Do not use unrelated 2022 STI,2026-12-15
+CBS,verified,Class B CBS before merger; CBS.A distinct,https://www.sec.gov/Archives/edgar/data/813828/000081382819000025/cbs10q-063019.htm,Keep class B only,2026-12-15
+CBS/VIAB,verified,2019-12-04 CBS shares continued; 0.59625 VIAC per eligible VIAB Class B,https://www.sec.gov/Archives/edgar/data/813828/000119312519306334/d842322d8k.htm,Separate predecessor holdings,2026-12-15
+VIAB,verified,VIAC trading starts 2019-12-05; fractional treatment,https://www.sec.gov/Archives/edgar/data/1339947/000119312519306335/d833313d8k.htm,No backfill,2026-12-15
+CELG,verified,2019-11-20 merger; $50 plus 1 BMY plus 1 tradable CVR per eligible common,https://www.sec.gov/Archives/edgar/data/816284/000110465919065939/tm1923405d1_8k.htm,Require all legs at horizon,2026-12-15
+CELG CVR,verified,CVR terminated 2021-01-01 without eligibility for payment,https://www.sec.gov/Archives/edgar/data/14272/000114036121000023/brhc10018575_8k.htm,Never backdate zero to 2019,2026-12-15
+BHGE,verified,2017-07-03 business combination; BHI converted 1 for 1; $17.50 special dividend paid,https://www.sec.gov/Archives/edgar/data/1701605/000170160517000100/bhge-2017093010xq.htm,Exclude old BHI history; no extra dividend on adjusted marks,2026-12-15
+BKR,verified,Class A new ticker at 2019-10-18 open,https://www.sec.gov/Archives/edgar/data/1701605/000095010319013957/dp114144_8k.htm,Same post-combination issue only,2026-12-15
+APC,verified,2019-08-08 merger; $59 plus 0.2934 OXY per eligible common,https://www.sec.gov/Archives/edgar/data/773910/000095015719000863/form8k.htm,No cash or fractional receipt assumed,2026-12-15
+RHT,verified,2019-07-09 merger; eligible shares exchanged for right to $190 cash,https://www.sec.gov/Archives/edgar/data/1087423/000095014219001516/eh1900894_8k-rh.htm,No assumption of receipt or entry,2026-12-15
+RHI,verified,"NYSE common RHI, 2019 annual filing",https://www.sec.gov/Archives/edgar/data/315213/000031521320000029/rhi-20191231.htm,Replace entire historical series with a single adjusted vintage,2026-12-15
+STI,verified,Issuer Form 25-NSE filing indexed 2019-12-09,https://www.sec.gov/Archives/edgar/data/750556/000087666119001234/xslF25X02/primary_doc.xml,Filing metadata only; neither payout nor last trade,2026-12-15
+VIAB,verified,Issuer Form 25-NSE filing indexed 2019-12-04,https://www.sec.gov/Archives/edgar/data/1339947/000135445719000631/xslF25X02/primary_doc.xml,Filing metadata only; neither payout nor last trade,2026-12-15
+CELG,verified,Issuer Form 25-NSE filing indexed 2019-11-20,https://www.sec.gov/Archives/edgar/data/816284/000135445719000613/xslF25X02/primary_doc.xml,Filing metadata only; neither payout nor last trade,2026-12-15
+APC,verified,Issuer Form 25-NSE filing indexed 2019-08-09,https://www.sec.gov/Archives/edgar/data/773910/000087666119000833/xslF25X02/primary_doc.xml,Filing metadata only; neither payout nor last trade,2026-12-15
+RHT,verified,Issuer Form 25-NSE filing indexed 2019-07-09,https://www.sec.gov/Archives/edgar/data/1087423/000087666119000723/xslF25X02/primary_doc.xml,Filing metadata only; neither payout nor last trade,2026-12-15
+BHGE before combination,unresolved,Retrospective membership predates new company,https://github.com/fja05680/sp500/tree/a2430f2af0c79ddf0748e91de11bdeb1616ab5a7,Leave unmatched,2026-12-15
+TFC history,inferred,Historical data under current label resembles BBT,https://www.kaggle.com/datasets/ericstanley/us-stock-market-history-data-csv,Exclude proxy from BBT,2026-12-15
+BF-B recent,inferred,Close series with unspecified adjustment convention,https://www.kaggle.com/datasets/darkmatternet/s-and-p-500-stocks-25-years-of-data-updated-daily,Inventory only,2026-12-15
+STI after 2022,unresolved,Same label starts 2022-05-02 after merger,https://www.kaggle.com/datasets/benjaminpo/s-and-p-500-with-dividends-and-splits-daily-updated,Rejected,2026-12-15

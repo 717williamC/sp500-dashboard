@@ -1,0 +1,7 @@
+key,filename,version,license,basis,url,sha256,retrieved_utc
+members,m.csv,a2430f2,unconfirmed,reconstructed member labels,https://raw.githubusercontent.com/fja05680/sp500/a2430f2af0c79ddf0748e91de11bdeb1616ab5a7/S%26P%20500%20Historical%20Components%20%26%20Changes%20(Updated).csv,36326709d46d6cd25834de5df457b16f5f96fad3a06b9beac28f7b88aa0b0d54,2026-12-15
+base,market.zip,2,CC0,Adj Close,https://www.kaggle.com/datasets/jacksoncrow/stock-market-dataset,072d36a18e3e2f675e7775fcd4ff1af6508a439dc7c39d73ce3be2b432f0f356,2026-12-15
+old,borismarjanovic.zip,3,CC0,Close adjusted for dividends and splits per publisher,https://www.kaggle.com/datasets/borismarjanovic/price-volume-data-for-all-us-stocks-etfs,d9317c8fb2d63b9b00db5f933b6c9639d2bf7ea3b918169bb5cec5903dce85a1,2026-12-15
+brk,isaaclopgu.zip,69,CC0,Class B Close after 2010 split,https://www.kaggle.com/datasets/isaaclopgu/berkshire-hathaway-stock-daily-updated,b36014634feca03ae904871eca9138c1ff67618713676169249724e96d9bb463,2026-12-15
+bulk,ericstanley.zip,13,CC0,Adj Close,https://www.kaggle.com/datasets/ericstanley/us-stock-market-history-data-csv,325aed4e2677f45cb489540273ab004afe39a26e2d3119b3f7844345e2bd0d40,2026-12-15
+recent,latest.zip,260,CC0,close adjustment unspecified coverage only,https://www.kaggle.com/datasets/darkmatternet/s-and-p-500-stocks-25-years-of-data-updated-daily,01338bccc14835460fd78331b204c483057b7345a71f2f88d18462e19a7a18ce,2026-12-15
