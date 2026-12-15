@@ -1,0 +1,13 @@
+--- a/watchlist.py
++++ b/watchlist.py
+@@ -205,6 +205,10 @@
+                "insmeta": {k: ins_live.get(k) for k in ("asof", "window", "min_value", "complete")} if ins_live else None,
+                "risk": risk[:MAX_LIST], "risk_total": len(risk), "bt": bt, "market": T.get("market"), "rmtest": rmtest,
+                "rules": {"q": WATCH_MIN_QUALITY, "rq": RISK_MAX_QUALITY, "flags": MAX_FLAGS, "rm": rm_cut, "rmlabel": decision.get("label")}}
++    # Private, create-only export. No output unless explicitly configured.
++    if os.environ.get("INDEXSCOPE_FULL_WATCHLIST"):
++        from operational.export import write_full
++        write_full(os.environ["INDEXSCOPE_FULL_WATCHLIST"], payload, watch, risk, sugg)
+     html = PAGE.replace("__DATA__", json.dumps(payload, default=str).replace("</", "<\\/"))
+     with open(out, "w", encoding="utf-8") as fh:
+         fh.write(html)

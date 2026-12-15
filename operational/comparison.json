@@ -1,0 +1,658 @@
+{
+  "scope": "Descriptive only",
+  "asof": "2026-12-14",
+  "inputs": {
+    "index.html": "bb607c98063420b61d037a10fd62b376884f8969956052c061aeca98f5269464",
+    "fundamentals.html": "ea8666d7aeb8807e801709146c72e42a6c8cf69bc4092c02afbee640a41b039d",
+    "weekly.html": "5b4281f2f0e633634929cdb501ea53c7871963eae727c09734799727e1615819",
+    "watchlist.html": "87e995b3ef580e72c9c4bc3e67f14987b5cb4d6c1c87a5b8e00a8d0a61f33024",
+    "track_record.json": "e7183fbd378cd6c29733cd3ee4882ea151d2fbaa9691a0b68e6d7cfb12b820ff"
+  },
+  "exports": {
+    "technical": "f9aa607577a58dfc390f91594b178619bec10db7128dcae40c49b3c4681e94f7",
+    "fundamental": "7ed1c32aa43854ba858a3303a9a32ee608aeafcae12365a1cc044bc410b171cb",
+    "etf": "a260285165cc2de4c4a63255b888c201097b3904ae94e50b6d09c98d9495863d",
+    "weekly": "64da9f68702032d72c030c2a9197cf01901781a02b93c5b312c7014b963795b3",
+    "watchlist": "5f7d91b65d9074948e85175bb1bb845132f4701a4ec0ce52cc4fa250a7aa4900",
+    "tracking": "ac6c023228a0ea699a03857092e6317488800b80bbd6900ae54b346706b79c49"
+  },
+  "version": "descriptive-sampled-v1",
+  "engine": "451a624dba373c694e51ec7fbe2365f0bbd0feecd9ee6dbf433b31e3c7ed7952",
+  "baseline": "e56ba77222b75227f83b06eaa68530f2dd468c169204e3f7076eec2a607c4b1a",
+  "matched": [
+    "date",
+    "weights",
+    "raw",
+    "ranks",
+    "scores",
+    "top",
+    "coverage",
+    "eligible",
+    "factors",
+    "models",
+    "code"
+  ],
+  "watch_status": "Partial · reconstructed tail unconfirmed",
+  "watch": [
+    {
+      "t": "PGR",
+      "score": 87,
+      "origin": "Published"
+    },
+    {
+      "t": "ACGL",
+      "score": 85,
+      "origin": "Published"
+    },
+    {
+      "t": "ERIE",
+      "score": 85,
+      "origin": "Published"
+    },
+    {
+      "t": "ALL",
+      "score": 84,
+      "origin": "Published"
+    },
+    {
+      "t": "PLTR",
+      "score": 84,
+      "origin": "Published"
+    },
+    {
+      "t": "TRV",
+      "score": 84,
+      "origin": "Published"
+    },
+    {
+      "t": "WRB",
+      "score": 81,
+      "origin": "Published"
+    },
+    {
+      "t": "CBOE",
+      "score": 80,
+      "origin": "Published"
+    },
+    {
+      "t": "FAST",
+      "score": 80,
+      "origin": "Published"
+    },
+    {
+      "t": "RMD",
+      "score": 80,
+      "origin": "Published"
+    },
+    {
+      "t": "VEEV",
+      "score": 79,
+      "origin": "Published"
+    },
+    {
+      "t": "V",
+      "score": 78,
+      "origin": "Published"
+    },
+    {
+      "t": "META",
+      "score": 77,
+      "origin": "Published"
+    },
+    {
+      "t": "CTAS",
+      "score": 76,
+      "origin": "Published"
+    },
+    {
+      "t": "ABNB",
+      "score": 75,
+      "origin": "Published"
+    },
+    {
+      "t": "RL",
+      "score": 75,
+      "origin": "Published"
+    },
+    {
+      "t": "DXCM",
+      "score": 74,
+      "origin": "Published"
+    },
+    {
+      "t": "DLTR",
+      "score": 74,
+      "origin": "Published"
+    },
+    {
+      "t": "FTNT",
+      "score": 74,
+      "origin": "Published"
+    },
+    {
+      "t": "IDXX",
+      "score": 73,
+      "origin": "Published"
+    },
+    {
+      "t": "PPG",
+      "score": 73,
+      "origin": "Published"
+    },
+    {
+      "t": "VLTO",
+      "score": 73,
+      "origin": "Published"
+    },
+    {
+      "t": "PG",
+      "score": 71,
+      "origin": "Published"
+    },
+    {
+      "t": "PYPL",
+      "score": 70,
+      "origin": "Published"
+    },
+    {
+      "t": "ALLE",
+      "score": 69,
+      "origin": "Published"
+    },
+    {
+      "t": "BIIB",
+      "score": 69,
+      "origin": "Published"
+    },
+    {
+      "t": "CMG",
+      "score": 69,
+      "origin": "Published"
+    },
+    {
+      "t": "KO",
+      "score": 69,
+      "origin": "Published"
+    },
+    {
+      "t": "JNJ",
+      "score": 69,
+      "origin": "Published"
+    },
+    {
+      "t": "LIN",
+      "score": 69,
+      "origin": "Published"
+    },
+    {
+      "t": "SPGI",
+      "score": 69,
+      "origin": "Published"
+    },
+    {
+      "t": "CL",
+      "score": 68,
+      "origin": "Published"
+    },
+    {
+      "t": "FDS",
+      "score": 68,
+      "origin": "Published"
+    },
+    {
+      "t": "MAS",
+      "score": 68,
+      "origin": "Published"
+    },
+    {
+      "t": "MO",
+      "score": 65,
+      "origin": "Published"
+    },
+    {
+      "t": "AAPL",
+      "score": 65,
+      "origin": "Published"
+    },
+    {
+      "t": "MA",
+      "score": 65,
+      "origin": "Published"
+    },
+    {
+      "t": "PAYX",
+      "score": 65,
+      "origin": "Published"
+    },
+    {
+      "t": "SHW",
+      "score": 65,
+      "origin": "Published"
+    },
+    {
+      "t": "VRSN",
+      "score": 65,
+      "origin": "Published"
+    },
+    {
+      "t": "KR",
+      "score": 64,
+      "origin": "Reconstructed"
+    },
+    {
+      "t": "PM",
+      "score": 64,
+      "origin": "Reconstructed"
+    },
+    {
+      "t": "YUM",
+      "score": 64,
+      "origin": "Reconstructed"
+    },
+    {
+      "t": "AMT",
+      "score": 63,
+      "origin": "Reconstructed"
+    },
+    {
+      "t": "AMGN",
+      "score": 63,
+      "origin": "Reconstructed"
+    },
+    {
+      "t": "ECL",
+      "score": 63,
+      "origin": "Reconstructed"
+    },
+    {
+      "t": "IT",
+      "score": 63,
+      "origin": "Reconstructed"
+    },
+    {
+      "t": "HAS",
+      "score": 63,
+      "origin": "Reconstructed"
+    },
+    {
+      "t": "KMB",
+      "score": 63,
+      "origin": "Reconstructed"
+    },
+    {
+      "t": "LMT",
+      "score": 62,
+      "origin": "Reconstructed"
+    },
+    {
+      "t": "TRGP",
+      "score": 62,
+      "origin": "Reconstructed"
+    },
+    {
+      "t": "VRSK",
+      "score": 62,
+      "origin": "Reconstructed"
+    },
+    {
+      "t": "ABBV",
+      "score": 61,
+      "origin": "Reconstructed"
+    },
+    {
+      "t": "AVY",
+      "score": 61,
+      "origin": "Reconstructed"
+    },
+    {
+      "t": "SBUX",
+      "score": 61,
+      "origin": "Reconstructed"
+    },
+    {
+      "t": "MRSH",
+      "score": 60,
+      "origin": "Reconstructed"
+    },
+    {
+      "t": "NTAP",
+      "score": 59,
+      "origin": "Reconstructed"
+    },
+    {
+      "t": "WTW",
+      "score": 59,
+      "origin": "Reconstructed"
+    },
+    {
+      "t": "CPAY",
+      "score": 58,
+      "origin": "Reconstructed"
+    },
+    {
+      "t": "LYV",
+      "score": 58,
+      "origin": "Reconstructed"
+    },
+    {
+      "t": "WM",
+      "score": 58,
+      "origin": "Reconstructed"
+    },
+    {
+      "t": "ITW",
+      "score": 57,
+      "origin": "Reconstructed"
+    },
+    {
+      "t": "MCO",
+      "score": 57,
+      "origin": "Reconstructed"
+    },
+    {
+      "t": "GEN",
+      "score": 56,
+      "origin": "Reconstructed"
+    },
+    {
+      "t": "UNP",
+      "score": 54,
+      "origin": "Reconstructed"
+    },
+    {
+      "t": "DPZ",
+      "score": 52,
+      "origin": "Reconstructed"
+    },
+    {
+      "t": "VZ",
+      "score": 52,
+      "origin": "Reconstructed"
+    },
+    {
+      "t": "URI",
+      "score": 51,
+      "origin": "Reconstructed"
+    },
+    {
+      "t": "HPQ",
+      "score": 50,
+      "origin": "Reconstructed"
+    }
+  ],
+  "coverage": {
+    "momentum": 500,
+    "severity": 500,
+    "volume": 503,
+    "rotation": 503,
+    "relative": 502,
+    "stability": 448,
+    "adjusted": 446,
+    "consistency": 448,
+    "acceleration": 448,
+    "compression": 448,
+    "residual": 448,
+    "reversal": 448,
+    "earnings": 458,
+    "cashflow": 349,
+    "profitability": 351,
+    "growth": 490,
+    "strength": 389
+  },
+  "eligible": {
+    "Quality Momentum": 284,
+    "Momentum Pullback": 184,
+    "Residual Momentum": 448,
+    "Contrarian Recovery": 48,
+    "Fundamental Value": 270,
+    "Defensive Compounders": 284,
+    "Volatility Compression": 448,
+    "Sector Rotation": 440,
+    "Legacy": 220
+  },
+  "top": {
+    "Quality Momentum": [
+      "EXR",
+      "SPG",
+      "EW",
+      "REG",
+      "FRT",
+      "IDXX",
+      "REGN",
+      "D",
+      "TXN",
+      "AWK",
+      "MSI",
+      "ATO",
+      "CHD",
+      "DUK",
+      "MPWR",
+      "LNT",
+      "ROP",
+      "APP",
+      "WEC",
+      "EVRG",
+      "ED",
+      "NXPI",
+      "TDY",
+      "AEE",
+      "LIN"
+    ],
+    "Momentum Pullback": [
+      "MPC",
+      "VLO",
+      "PSX",
+      "CVX",
+      "VTRS",
+      "COP",
+      "MRK",
+      "TRGP",
+      "TRV",
+      "WST",
+      "CNC",
+      "CSX",
+      "MRNA",
+      "KO",
+      "JNJ",
+      "ABBV",
+      "EG",
+      "NTAP",
+      "RVTY",
+      "PM",
+      "AIZ",
+      "MO",
+      "BBY",
+      "CAH",
+      "CRL"
+    ],
+    "Residual Momentum": [
+      "RKT",
+      "IDXX",
+      "BRK-B",
+      "SWK",
+      "DD",
+      "EW",
+      "MSI",
+      "ROP",
+      "COST",
+      "REGN",
+      "MSCI",
+      "ALLE",
+      "MAS",
+      "RSG",
+      "AIZ",
+      "CLX",
+      "WM",
+      "DLTR",
+      "FTV",
+      "PPG",
+      "VMC",
+      "HLT",
+      "NXPI",
+      "MAR",
+      "AWK"
+    ],
+    "Contrarian Recovery": [
+      "WDC",
+      "PLTR",
+      "APP",
+      "BSX",
+      "AKAM",
+      "FFIV",
+      "META",
+      "RMD",
+      "FTNT",
+      "HWM",
+      "LII",
+      "MLM",
+      "MKC",
+      "EIX",
+      "CHTR",
+      "AXON",
+      "CSCO",
+      "REGN",
+      "LDOS",
+      "SN",
+      "NOC",
+      "ABNB",
+      "HSY",
+      "ESS",
+      "PANW"
+    ],
+    "Fundamental Value": [
+      "SNDK",
+      "MU",
+      "FSLR",
+      "EQT",
+      "DECK",
+      "ADBE",
+      "LULU",
+      "INTU",
+      "CF",
+      "EXE",
+      "CPRT",
+      "AOS",
+      "RMD",
+      "CTSH",
+      "WDC",
+      "PNR",
+      "QCOM",
+      "NVDA",
+      "CMCSA",
+      "REGN",
+      "T",
+      "GEN",
+      "WSM",
+      "TEL",
+      "HON"
+    ],
+    "Defensive Compounders": [
+      "EXR",
+      "SNA",
+      "REG",
+      "ATO",
+      "PLD",
+      "MNST",
+      "EQT",
+      "MSFT",
+      "EW",
+      "RMD",
+      "ESS",
+      "VRTX",
+      "FRT",
+      "GRMN",
+      "TPL",
+      "LIN",
+      "ODFL",
+      "AME",
+      "NDSN",
+      "IDXX",
+      "EOG",
+      "AWK",
+      "IEX",
+      "WAT",
+      "TDY"
+    ],
+    "Volatility Compression": [
+      "T",
+      "EIX",
+      "VRSN",
+      "CHRW",
+      "ILMN",
+      "OKTA",
+      "PTC",
+      "CME",
+      "RKT",
+      "FTNT",
+      "HWM",
+      "DPZ",
+      "AWK",
+      "NOW",
+      "NWSA",
+      "CASY",
+      "VMRK",
+      "LH",
+      "VTR",
+      "TRMB",
+      "VRSK",
+      "ESS",
+      "TMO",
+      "REGN",
+      "YUM"
+    ],
+    "Sector Rotation": [
+      "MRNA",
+      "BIIB",
+      "CASY",
+      "DLTR",
+      "A",
+      "EL",
+      "TSN",
+      "CLX",
+      "CVNA",
+      "YUM",
+      "RL",
+      "MTD",
+      "DG",
+      "IDXX",
+      "HAS",
+      "LLY",
+      "HSY",
+      "COST",
+      "WAT",
+      "MLM",
+      "ULTA",
+      "TJX",
+      "CAH",
+      "REGN",
+      "AMGN"
+    ],
+    "Legacy": [
+      "CVX",
+      "MPC",
+      "COP",
+      "PSX",
+      "VLO",
+      "SWK",
+      "CNC",
+      "TRV",
+      "EG",
+      "BBY",
+      "CSX",
+      "GILD",
+      "MDLZ",
+      "WST",
+      "AIZ",
+      "ALL",
+      "CRL",
+      "HST",
+      "ILMN",
+      "NUE",
+      "RVTY",
+      "VEEV",
+      "AAPL",
+      "NTAP",
+      "JNJ"
+    ]
+  }
+}
