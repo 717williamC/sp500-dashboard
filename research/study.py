@@ -1,14 +1,39 @@
 """Fixed-cohort event diagnostics. No capital account or simulated rebalancing."""
+from dataclasses import dataclass
+
 import numpy as np
 import pandas as pd
 
 from .data import prices
-from .timebase import verified
+from .timebase import exchange, verified
+
+
+@dataclass(frozen=True)
+class Conversion:
+    """One effective-session exchange. All terms on the deal's raw share basis."""
+    when: pd.Timestamp
+    successor: str
+    ratio: float
+    old_shares_per_unit: float
+    new_shares_per_unit: float
+    cash_per_share: float = 0.
+
+    def validate(self, key):
+        scales = np.asarray([self.ratio, self.old_shares_per_unit, self.new_shares_per_unit])
+        if (not self.successor or self.successor == key or not np.isfinite(scales).all()
+                or (scales <= 0).any() or not np.isfinite(self.cash_per_share)
+                or self.cash_per_share < 0):
+            raise ValueError("Invalid conversion terms")
+
+    def value(self, mark):
+        return self.old_shares_per_unit * (
+            self.cash_per_share + self.ratio * mark / self.new_shares_per_unit)
 
 
 def cohort(panel, day, members, links, eligible, selected, horizon, settlements=None):
     """One row per member. links is the as-of symbol -> price ID crosswalk.
-    settlements maps ID to (first terminal session, proceeds per adjusted unit).
+    settlements maps ID to (first terminal session, proceeds per adjusted unit)
+    or a Conversion with independently reconciled share bases.
     Explicit proceeds remain in cash at zero interest until horizon.
     """
     days = verified(panel.index)
@@ -36,9 +61,16 @@ def cohort(panel, day, members, links, eligible, selected, horizon, settlements=
         if ok:
             terminal = (settlements or {}).get(key)
             if terminal is not None:
-                when, cash = terminal
-                if when not in days or not np.isfinite(cash) or cash < 0:
-                    raise ValueError("Invalid terminal record")
+                if isinstance(terminal, Conversion):
+                    terminal.validate(key)
+                    when = terminal.when
+                else:
+                    when, cash = terminal
+                    if not np.isfinite(cash) or cash < 0:
+                        raise ValueError("Invalid terminal record")
+                if (not isinstance(when, pd.Timestamp) or when.tz is not None
+                        or when != when.normalize() or not exchange().is_session(when)):
+                    raise ValueError("Invalid effective session")
             if pd.isna(entry):
                 state = "pending_entry"
             elif (terminal and when <= entry) or pd.isna(p.at[entry, key]):
@@ -53,7 +85,21 @@ def cohort(panel, day, members, links, eligible, selected, horizon, settlements=
                 path = p.loc[entry:last, key]
                 row["gaps"] = path.iloc[:-1].isna().any()
                 if pd.notna(exit_day):
-                    mark = cash if row["terminal"] else path.iloc[-1]
+                    mark = path.iloc[-1]
+                    if row["terminal"]:
+                        if isinstance(terminal, Conversion):
+                            successor = terminal.successor
+                            follow = settlements.get(successor)
+                            if follow is not None:
+                                effective = follow.when if isinstance(follow, Conversion) else follow[0]
+                                if effective <= exit_day:
+                                    raise ValueError("Resolve chained actions separately")
+                            leg = prices(panel.loc[when:exit_day], days[days.get_loc(when):end+1],
+                                         [successor])[successor]
+                            row["gaps"] |= leg.iloc[:-1].isna().any()
+                            mark = terminal.value(leg.iloc[-1])
+                        else:
+                            mark = cash
                     if pd.notna(mark):
                         row["stock"] = mark / path.iloc[0] - 1
                         state = "resolved"
