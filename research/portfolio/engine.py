@@ -161,6 +161,10 @@ def _book(close, fills, targets, actions, cash_rates, initial, rate):
             if unavailable.any() or blocked:
                 status = "cancelled"
                 notes.extend("no_fill:" + name for name in names[unavailable])
+            elif target.any() and not cash and not (shares[required] * quotes[required]).sum():
+                # Validate post-action liquidity before changing either ledger.
+                status = "cancelled"
+                notes.append("no_liquid_capital")
             else:
                 status = "filled"
                 marks = np.where(required, quotes, 1.)
@@ -169,10 +173,7 @@ def _book(close, fills, targets, actions, cash_rates, initial, rate):
                 volume = np.abs(delta).sum()
                 denominator = capital + sum(unpaid.values())
                 turnover = volume / denominator if denominator else 0.
-                if not capital and target.any():
-                    status = "cancelled"
-                    notes.append("no_liquid_capital")
-                elif not volume:
+                if not volume:
                     status = "unchanged"
                 for j in np.flatnonzero(delta):
                     trades.append((signal, day, names[j], shares[j] - before[j],

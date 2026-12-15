@@ -231,3 +231,38 @@ class Review(unittest.TestCase):
             holm(p, family=["a", "b", "c"])
         with self.assertRaises(ValueError):
             holm(p > 0)
+
+    def test_zero_capital_never_enters_solver(self):
+        from unittest.mock import patch
+        rates = pd.Series([0., -1., 0., 0., 0., 0.], index=self.d)
+        with patch("research.portfolio.engine._rebalance", side_effect=AssertionError):
+            s = simulate(self.p, self.t, cash_returns=rates)
+        for book in (s.net, s.gross):
+            self.assertTrue(book.daily.order.iloc[1:3].eq("cancelled").all())
+            self.assertTrue(book.shares.eq(0).all().all())
+            self.assertTrue(book.daily.cash.iloc[1:].eq(0).all())
+            self.assertTrue(book.trades.empty)
+
+    def test_cancel_matches_no_order_after_settlement_and_split(self):
+        p = self.p.copy()
+        p.iloc[3, 1] = np.nan
+        t = self.t.iloc[:1].copy()
+        t.iloc[0] = [.5, 0.]
+        actions = [Action(self.d[2], "A", "dividend", cash=2, pay=self.d[3]),
+                   Action(self.d[3], "A", "split", ratio=2)]
+        rates = pd.Series([0., 0., 0., .1, 0., 0.], index=self.d)
+        for timing in ("next_open", "next_close"):
+            kw = dict(initial=100, bps=25, actions=actions, cash_returns=rates,
+                      execution=timing, opening=p)
+            control = simulate(p, t, **kw)
+            order = pd.concat([t, self.t.iloc[1:].set_axis(self.d[2:3])])
+            actual = simulate(p, order, **kw)
+            # Five shares become ten. $50 cash earns $5 before $10 settles.
+            self.assertEqual(actual.gross.shares.A.iloc[3], 10)
+            self.assertAlmostEqual(actual.gross.daily.cash.iloc[3], 65)
+            for b, ref in [(actual.net, control.net), (actual.gross, control.gross)]:
+                self.assertEqual(b.daily.order.iloc[3], "cancelled")
+                pd.testing.assert_frame_equal(b.shares, ref.shares)
+                pd.testing.assert_frame_equal(b.trades, ref.trades)
+                cols = ["cash", "receivable", "fees", "turnover", "traded", "nav"]
+                pd.testing.assert_frame_equal(b.daily[cols], ref.daily[cols])
