@@ -63,6 +63,9 @@ const root = path.resolve(process.argv[2] || path.join(__dirname, "private"));
           () => document.documentElement.scrollWidth <= innerWidth,
         ),
       );
+      await route("company/MPC/CVX", "Company comparison");
+      assert.match(await p.innerText(".contrast"), /Momentum 8.00 higher/);
+      assert.match(await p.innerText("#content"), /Historical company trends unavailable/);
       await route("lab", "Quant Lab · Locked");
       assert.match(await p.innerText("#body"), /Restricted/);
       assert.equal(
@@ -70,10 +73,14 @@ const root = path.resolve(process.argv[2] || path.join(__dirname, "private"));
         false,
       );
       await p.evaluate(() => {
-        Date.now = () => Date.parse("2035-01-01");
+        Date.now = () => Date.parse(D.monitor.current.deadline);
+        checkDeadline();
         refreshHealth();
       });
       assert.match(await p.innerText("#health"), /Technical · Stale/);
+      if (!process.argv[3]) {
+        assert.match(await p.innerText("#health"), /STALE · Refresh overdue/);
+      }
       await route("record", "Recorded Picks");
       assert.match(await p.innerText("#body"), /PLTR/);
       const prev = await p

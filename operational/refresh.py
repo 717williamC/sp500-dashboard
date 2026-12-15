@@ -13,6 +13,7 @@ import tempfile
 
 from dashboard_v2 import build as ui, contracts as c
 from research import discovery
+from .movement import changes as movement
 from .export import SourceUnavailable, BASE, exports, frozen_pins, pack, require
 
 MODEL = "descriptive-sampled-v1"
@@ -64,7 +65,7 @@ def render(data):
         ("stamp(9)", '"Separate product · Access disabled"'),
         (
             "Frozen local exports.",
-            "Local research exports. Publication times unavailable.",
+            "End-of-day research exports. See snapshot history for publication evidence.",
         ),
         ("Event study uses the window end.", "Model scores are descriptive only."),
         (
@@ -79,8 +80,12 @@ def render(data):
         ),
     ]:
         app = replace_once(app, old, new)
+    app = replace_once(
+        app, "age > limit ||", "(limit === 4 && pastDeadline()) || age > limit ||"
+    )
     js = "\n".join(
         [
+            "function pastDeadline(){return Date.now() >= Date.parse(D.monitor.current.deadline)}",
             app,
             (ui.HERE / "discovery.js").read_text(),
             (ui.HERE / "research.js").read_text(),
@@ -162,11 +167,32 @@ def history(root):
     return result
 
 
-def stage(root, folder, pins, tracker, previous):
+def stage(root, folder, pins, tracker, previous, receipt=None):
     d, docs = exports(folder, pins, tracker)
     report = compute(d, docs)
+    if receipt:
+        require(d["technical"] == receipt["session"], "Wrong market session")
+        require(
+            len(d["equities"]) == 503
+            and len(d["etfs"]) == 25
+            and all(report["eligible"][m] >= 25 for m in report["weights"]),
+            "Review coverage change",
+        )
     prior = previous[0] if previous else None
     created = datetime.now(timezone.utc).isoformat()
+    if receipt and prior:
+        archive = root / "versions" / prior["id"]
+        old_cache = c.decode((archive / "fundamental.json").read_bytes())["data"][
+            "fetched"
+        ]
+        require(d["fetched"] >= old_cache, "Regressed cache")
+        old_track = c.decode((archive / "tracking.json").read_bytes())["data"][
+            "snapshots"
+        ]
+        require(
+            all(row in docs["tracking"]["data"]["snapshots"] for row in old_track),
+            "Rewritten tracking history",
+        )
     if prior:
         require(created > prior["created"], "Clock regression")
         for src in prior["sources"]:
@@ -186,7 +212,22 @@ def stage(root, folder, pins, tracker, previous):
         )
         for k, v in docs.items()
     ]
-    alerts = ["Publication times unavailable"]
+    alerts = [
+        "Insider raw feed unavailable · published suggestions only",
+        "Valuations at "
+        + d["fundamental"]
+        + " · SEC cache "
+        + d["fetched"]
+        + " · filing timestamps unavailable",
+    ]
+    if not d["insider"]["complete"] or (
+        receipt and any("insider buying" in w for w in receipt["warnings"])
+    ):
+        alerts.append("Insider update unavailable · no confirmed count")
+        d["insider"]["complete"] = False
+        d["suggested"] = []
+    if not receipt:
+        alerts.append("Publication times unavailable")
     if len(docs["weekly"]["data"]["reports"]) < 52:
         alerts.append("Partial weekly history")
     if any(not f["period"] for f in d["funds"]):
@@ -234,11 +275,22 @@ def stage(root, folder, pins, tracker, previous):
         gates=discovery.GATES,
         policy="Global percentiles, complete inputs per model, no imputation. Sampled SPY residuals. No return verification.",
     )
+    from .schedule import deadline
+
     record = dict(
+        deadline=deadline(d["technical"]),
         created=created,
         adapter={
             k: c.digest((BASE / k).read_bytes())
-            for k in ("refresh.py", "export.py", "history.js", "history.css")
+            for k in (
+                "refresh.py",
+                "export.py",
+                "history.js",
+                "history.css",
+                "schedule.py",
+                "movement.py",
+                "launch.py",
+            )
         },
         asof=d["technical"],
         sources=sources,
@@ -250,6 +302,12 @@ def stage(root, folder, pins, tracker, previous):
         coverage=report["coverage"],
         alerts=alerts,
     )
+    if receipt:
+        record["publication"] = receipt
+        alerts.extend(receipt["warnings"])
+    if prior and prior["asof"] < record["asof"] and prior["method"] == method:
+        old = root / "versions" / prior["id"] / "models.json"
+        d["movement"] = movement(c.decode(old.read_bytes()), report)
     # No study is read. Only the original tracker picks and pending states reach the UI.
     cohorts = ui.rows(docs["tracking"]["data"], "date rule picks", "snapshots")
     for row in cohorts:
@@ -334,7 +392,7 @@ def rollback(root, version):
         show_archive(root, version, "Manual rollback")
 
 
-def refresh(root, folder, review=None):
+def refresh(root, folder, review=None, *, receipt=None):
     require(
         not folder.resolve().is_relative_to(root.resolve())
         and not root.resolve().is_relative_to(folder.resolve()),
@@ -360,7 +418,7 @@ def refresh(root, folder, review=None):
             pins = c.decode(review.read_bytes())
             tracker = folder / "track_record.json"
         try:
-            return stage(root, folder, pins, tracker, previous)
+            return stage(root, folder, pins, tracker, previous, receipt)
         except SourceUnavailable:
             if previous:
                 show_archive(root, active.read_text(), "Refresh failed")

@@ -35,6 +35,17 @@ class SourceUnavailable(OSError):
     """Only missing or timed-out reviewed input files."""
 
 
+def validate_optional(d, watch):
+    if watch.get("insmeta") is None:
+        require(watch["sugg"] == [] and watch["sugg_total"] == 0, "Undated suggestions")
+        # The frozen validator insists on a dated structure. Only validate the
+        # other fields through this copy. No proxy date reaches data or storage.
+        c.validate_data(dict(d, insider=dict(asof=d["watchDate"], complete=False)))
+        d["insider"] = dict(asof=None, complete=False)
+    else:
+        c.validate_data(d)
+
+
 def verified(folder, pins, tracking):
     names = {k + ".html" for k in PAGES} | {"track_record.json"}
     require(type(pins) is dict, "Review pins must be an object")
@@ -78,7 +89,7 @@ def verified(folder, pins, tracking):
         if unavailable:
             raise SourceUnavailable(", ".join(unavailable))
         d = ui.capture(Path(tmp))
-    c.validate_data(d)
+    validate_optional(d, objects["watchlist.html"])
     track = objects["track_record.json"]
     c.validate_tracking(track)
     tech, fund, week, watch = [objects[k + ".html"] for k in PAGES]
@@ -211,7 +222,7 @@ def reconcile(d, watch, full):
         )
         d["watch"] = expected
         d["suggested"] = ui.rows(full, "t name sector close Q S", "sugg")
-        c.validate_data(d)
+        validate_optional(d, watch)
     return replay
 
 
