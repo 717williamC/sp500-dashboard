@@ -53,9 +53,11 @@ class Panel:
     closes: pd.DataFrame
     problems: dict
     hashes: dict
+    assertions: dict | None = None
 
     def coverage(self):
         return dict(
+            **({"evidence": self.assertions} if self.assertions is not None else {}),
             expected=len(self.levels),
             usable=self.levels.count().to_dict(),
             exclusions=self.problems,
@@ -189,12 +191,47 @@ def ingest(files):
             except (ValueError, KeyError, TypeError) as e:
                 issues.setdefault(sid, {})[str(d.date())] = str(e)
                 previous = None
-    return Panel(m, levels, origins, closes, issues, hashes)
+    evidence = None
+    if m["kind"] == "research":
+        # Digest equality and numerical consistency cannot authenticate a supplier.
+        evidence = dict(
+            status="unresolved",
+            independently_reconciled=[],
+            provider_assertions={
+                k: m[k]
+                for k in (
+                    "provider",
+                    "license",
+                    "method",
+                    "published",
+                    "retrieved",
+                    "identity_evidence",
+                    "action_evidence",
+                )
+            },
+            internally_consistent_rows=levels.count().to_dict(),
+            unresolved=[
+                "rights",
+                "publication",
+                "quote origins",
+                "identity",
+                "actions",
+                "adjustment",
+                "capitalization",
+            ],
+        )
+        levels.loc[:, :] = float("nan")
+        closes.loc[:, :] = float("nan")
+        origins.loc[:, :] = pd.NaT
+    return Panel(m, levels, origins, closes, issues, hashes, evidence)
 
 
 def sec_packet(panel, sid, files):
     """Strict SEC Companyfacts + Submissions subset, with independently timed release evidence."""
     m = panel.manifest
+    require(
+        m["kind"] == "synthetic", "Independent SEC and valuation evidence unavailable"
+    )
     r = m["universe"][sid]
     require(
         panel.hashes == {k: sha256(v).hexdigest() for k, v in files.items()},
@@ -220,9 +257,31 @@ def sec_packet(panel, sid, files):
         "Ambiguous issuer or valuation",
     )
     require(m["end"] not in panel.problems.get(sid, {}), "Unverified valuation quote")
-    if m["kind"] == "research":
-        require(files.get(proof["source"]), "Missing capitalization evidence")
+    require(
+        sub["tickers"] == [r["symbol"]]
+        and proof["class"] == r["class"]
+        and proof["issuer"] == r["issuer"]
+        and proof["price"] == panel.closes[sid].iloc[-1],
+        "Unsupported class or quote",
+    )
+    require(
+        not any(
+            q.get("class") != r["class"]
+            for q in m["universe"].values()
+            if q.get("issuer") == r["issuer"]
+        ),
+        "Other class in universe",
+    )
     recent = sub["filings"]["recent"]
+    fields = (
+        "form",
+        "accessionNumber",
+        "acceptanceDateTime",
+        "filingDate",
+        "reportDate",
+    )
+    require(len({len(recent[k]) for k in fields}) == 1, "Incomplete submission index")
+    cutoff = exchange().session_close(day(m["end"]))
 
     def pick(key, tag, unit, form):
         ev = proof[key]
@@ -233,6 +292,14 @@ def sec_packet(panel, sid, files):
             "Accession",
         )
         j = recent["accessionNumber"].index(acc)
+        accepted = instant(recent["acceptanceDateTime"][j])
+        require(accepted <= instant(ev["published"]) <= cutoff, "Unavailable accession")
+        for i, other in enumerate(recent["form"]):
+            if i == j or other.removesuffix("/A") not in form:
+                continue
+            stamp = instant(recent["acceptanceDateTime"][i])
+            if accepted <= stamp <= cutoff:
+                raise ValueError("Newer filing or amendment requires review")
         rows = [
             v
             for v in facts["facts"]["dei" if unit == "shares" else "us-gaap"][tag][
@@ -254,6 +321,15 @@ def sec_packet(panel, sid, files):
             and day(v["filed"]) <= day(m["end"]),
             "Fact mismatch",
         )
+        if unit == "shares":
+            share_rows = facts["facts"]["dei"][tag]["units"][unit]
+            require(
+                not any(
+                    x["accn"] == acc and day(x["end"]) > day(v["end"])
+                    for x in share_rows
+                ),
+                "Later share count",
+            )
         if unit == "USD":
             require(
                 330 <= (day(v["end"]) - day(v["start"])).days <= 370
@@ -272,7 +348,12 @@ def sec_packet(panel, sid, files):
         "shares", "EntityCommonStockSharesOutstanding", "shares", {"10-Q", "10-K"}
     )
     require(
-        positive(count) and count == int(count) and proof["basis_verified"] is True,
+        positive(count)
+        and count == int(count)
+        and proof["basis_verified"] is True
+        and proof["shares_count"] == count
+        and day(r["from"]) <= day(sh["end"])
+        and day(r["from"]) <= day(annual["end"]),
         "Share basis",
     )
     return annual_screen(

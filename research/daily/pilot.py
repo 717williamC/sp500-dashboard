@@ -29,6 +29,7 @@ def benchmarks(panel):
 
 
 def paired(panel):
+    require(panel.manifest["kind"] == "synthetic", "Research bundles are coverage only")
     roster = panel.manifest["universe"]
     require(len(panel.levels) == 126, "Need exactly 126 sessions")
     b = benchmarks(panel)
@@ -198,6 +199,40 @@ def read(db, key):
     return cohort
 
 
+def terminal(wealth, fees):
+    """Unit starting capital. Fees are entry and exit bp on traded notional."""
+    legs = {"basket", "SPY", "RSP", "eligible"}
+    require(set(wealth) == set(fees) == legs, "Incomplete legs")
+    report = {}
+    for name, gross in wealth.items():
+        buy, sell = fees[name]
+        require(
+            all(type(x) in (float, int) and 0 <= x < 10000 for x in (buy, sell)),
+            "Invalid costs",
+        )
+        require(
+            type(gross) in (int, float) and np.isfinite(gross) and gross > 0,
+            "Missing or unadjudicated wealth",
+        )
+        net = gross / (1 + buy / 10000) * (1 - sell / 10000)
+        report[name] = dict(
+            gross_wealth=gross,
+            net_wealth=net,
+            gross_return=gross - 1,
+            net_return=net - 1,
+            buy_bp=buy,
+            sell_bp=sell,
+        )
+    return dict(
+        legs=report,
+        excess={
+            k: report["basket"]["net_return"] - v["net_return"]
+            for k, v in report.items()
+            if k != "basket"
+        },
+    )
+
+
 def evaluate(db, key, version, horizon, files):
     """Use a separate complete entry-to-exit source vintage. Never intersect away losses."""
     require(
@@ -248,20 +283,27 @@ def evaluate(db, key, version, horizon, files):
     if issues:
         return dict(result, status="unresolved", issues=issues)
     wealth = panel.levels[names].iloc[-1] / panel.levels[names].iloc[0]
-    gross = {
-        "basket": float(wealth[selected].mean() - 1),
-        "eligible": float(wealth[eligible].mean() - 1),
-        **{s: float(wealth[k] - 1) for s, k in benchmark.items()},
+    amounts = {
+        "basket": float(wealth[selected].mean(skipna=False)),
+        "eligible": float(wealth[eligible].mean(skipna=False)),
+        **{s: float(wealth[k]) for s, k in benchmark.items()},
     }
-    costs = {}
+    scenarios = {}
+    excess = {}
     for bp in (0, 5, 10, 25):
-        f = (10000 - bp) / (10000 + bp)
-        costs[bp] = {
-            k: dict(
-                both=(gross["basket"] - v) * f,
-                basket_only=(1 + gross["basket"]) * f - 1 - v,
-            )
-            for k, v in gross.items()
-            if k != "basket"
+        both = terminal(amounts, dict.fromkeys(amounts, (bp, bp)))
+        basket_only = terminal(
+            amounts, dict.fromkeys(amounts, (0, 0)) | {"basket": (bp, bp)}
+        )
+        scenarios[bp] = dict(both=both["legs"], basket_only=basket_only["legs"])
+        excess[bp] = {
+            k: dict(both=v, basket_only=basket_only["excess"][k])
+            for k, v in both["excess"].items()
         }
-    return dict(result, status="resolved", gross=gross, excess=costs)
+    return dict(
+        result,
+        status="resolved",
+        gross={k: v - 1 for k, v in amounts.items()},
+        scenarios=scenarios,
+        excess=excess,
+    )

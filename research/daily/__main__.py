@@ -21,7 +21,10 @@ def audit(files):
         coverage=panel.coverage(),
         fundamentals={},
     )
-    if len(panel.levels) == 126:
+    if m["kind"] == "research":
+        for k in ("provider", "license", "method", "published", "retrieved"):
+            result.pop(k)
+    if m["kind"] == "synthetic" and len(panel.levels) == 126:
         result.update(paired(panel))
     for sid, row in m["universe"].items():
         if row["role"] == "stock":

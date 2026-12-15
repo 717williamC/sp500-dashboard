@@ -1,5 +1,7 @@
 # Daily research pipeline and unsigned shadow rehearsal
 
+**Contract update after 313bd32.** [Real-data feasibility review](REAL_DATA_FEASIBILITY.md) supersedes the research eligibility and cost reporting below. Research bundles report assertions and unresolved evidence only. Only synthetic fixtures may enter calculations.
+
 **Review checkpoint from 4471acb. Real capture is disabled.** The importer operates on local evidence files. No downloader, scheduler, paid subscription, production connection or signed recorder was enabled. The two candidates are single-factor residual lists. They do not replace the eight sampled-v1 lists or their formula. The frozen report retains SHA-256 e56ba77222b75227f83b06eaa68530f2dd468c169204e3f7076eec2a607c4b1a.
 
 ## Data sources and rights

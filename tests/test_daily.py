@@ -146,6 +146,53 @@ class Daily(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "economic security"):
             audit(seal(m, rows, **extra))
 
+    def test_untrusted_claims(self):
+        m, rows = fixture(n=1)
+        m.update(
+            kind="research",
+            identity_evidence="ids",
+            action_evidence="actions",
+            independently_reconciled=True,
+        )
+        files = seal(m, rows, vendor=b"test", ids=b"test", actions=b"test")
+        report = audit(files)
+        self.assertNotIn("picks", report)
+        self.assertNotIn("provider", report)
+        evidence = report["coverage"]["evidence"]
+        self.assertEqual(evidence["status"], "unresolved")
+        self.assertEqual(evidence["independently_reconciled"], [])
+        self.assertEqual(report["coverage"]["usable"]["S00"], 0)
+        self.assertEqual(evidence["internally_consistent_rows"]["S00"], 126)
+        with self.assertRaisesRegex(ValueError, "coverage only"):
+            p.paired(ingest(files))
+
+    def test_costs_independent(self):
+        wealth = dict(basket=1.1, SPY=1.0, RSP=0.8, eligible=1.2)
+        costs = dict(basket=(1000, 1000), SPY=(0, 0), RSP=(0, 500), eligible=(2000, 0))
+        report = p.terminal(wealth, costs)
+        # 1.10/1.10 x .90 = .90. SPY stays 1, RSP pays .04, eligible ends at 1.
+        for k, v in dict(basket=0.9, SPY=1, RSP=0.76, eligible=1).items():
+            leg = report["legs"][k]
+            self.assertAlmostEqual(leg["gross_wealth"], wealth[k])
+            self.assertAlmostEqual(leg["net_wealth"], v)
+            self.assertAlmostEqual(leg["net_return"], v - 1)
+        self.assertAlmostEqual(report["excess"]["SPY"], -0.1)
+        self.assertAlmostEqual(report["excess"]["RSP"], 0.14)
+        self.assertAlmostEqual(report["excess"]["eligible"], -0.1)
+
+    def test_equal_fee_identity(self):
+        for basket in (1.0, 0.75, 1.25):
+            wealth = dict(basket=basket, SPY=1.0, RSP=0.8, eligible=1.2)
+            for bp in (0, 5, 25, 100):
+                report = p.terminal(wealth, dict.fromkeys(wealth, (bp, bp)))
+                for k, x in report["excess"].items():
+                    self.assertAlmostEqual(
+                        x, (basket - wealth[k]) * (10000 - bp) / (10000 + bp)
+                    )
+        for missing in (None, 0, float("nan")):
+            with self.assertRaises(ValueError):
+                p.terminal(wealth | dict(SPY=missing), dict.fromkeys(wealth, (0, 0)))
+
     def test_common_sample(self):
         report = demo()
         published = Path(__file__).resolve().parents[1] / "PHASE3_DAILY_COVERAGE.json"
@@ -199,6 +246,10 @@ class Daily(unittest.TestCase):
             security="S00",
             verified=True,
             basis_verified=True,
+            **{"class": "A"},
+            issuer="issuerS00",
+            price=rows[-1]["close"],
+            shares_count=100,
             source="test",
             cap_date=m["end"],
             cap=rows[-1]["close"] * 100,
@@ -211,7 +262,7 @@ class Daily(unittest.TestCase):
                 **{
                     "S00.facts": p.canonical(facts),
                     "S00.submissions": p.canonical(
-                        dict(cik=cik, filings=dict(recent=history))
+                        dict(cik=cik, tickers=["S00"], filings=dict(recent=history))
                     ),
                     "S00.evidence": p.canonical(proof | edits),
                 },
@@ -221,11 +272,29 @@ class Daily(unittest.TestCase):
         self.assertAlmostEqual(check()["earnings"], -10 / proof["cap"])
         for edits in [
             dict(cap=1),
+            dict(shares_count=99),
+            dict(price=1),
+            {"class": "B"},
+            dict(annual=ev | dict(accession="0000000123-24-999999")),
+            dict(shares=ev | dict(published="2024-05-01T13:00Z")),
             dict(cik="1"),
             dict(annual=ev | dict(published="2024-05-24T21:00Z")),
         ]:
             with self.assertRaises(ValueError):
                 check(**edits)
+        # An amendment after the cutoff must not leak into an as-of decision.
+        for field, value in zip(
+            history,
+            ["0000000123-24-000002", "10-K/A", "2024-05-28", end, "2024-05-28T14:00Z"],
+        ):
+            history[field].append(value)
+        self.assertIn("earnings", check())
+        history["acceptanceDateTime"][1] = "2024-05-20T14:00Z"
+        history["filingDate"][1] = "2024-05-20"
+        with self.assertRaisesRegex(ValueError, "amendment"):
+            check()
+        for v in history.values():
+            v.pop()
         m["universe"]["S00"]["single_class"] = False
         with self.assertRaises(ValueError):
             check()
@@ -270,6 +339,14 @@ class Daily(unittest.TestCase):
                     results["excess"][25]["SPY"]["basket_only"],
                     results["excess"][0]["SPY"]["both"],
                 )
+                for sid in ("RSP", "SPY", "S00"):
+                    for d in (quotes[0]["date"], quotes[-1]["date"]):
+                        partial = [
+                            q for q in quotes if (q["id"], q["date"]) != (sid, d)
+                        ]
+                        unresolved = outcome(seal(future, partial))
+                        self.assertEqual(unresolved["status"], "unresolved")
+                        self.assertNotIn("gross", unresolved)
                 skipped = p.read(db, key)["report"]["ranking"][p.MARKET][-1]
                 gap = [
                     q

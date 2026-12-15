@@ -1,0 +1,390 @@
+{
+  "archives": {
+    "ericstanley.zip": "325aed4e2677f45cb489540273ab004afe39a26e2d3119b3f7844345e2bd0d40",
+    "market.zip": "072d36a18e3e2f675e7775fcd4ff1af6508a439dc7c39d73ce3be2b432f0f356"
+  },
+  "counts": {
+    "AAPL": {
+      "E20_adj": 126,
+      "E20_close": 126,
+      "E24_adj": 126,
+      "E24_close": 126,
+      "J20_adj": 126,
+      "J20_close": 126,
+      "agree_after_ratio": 126,
+      "close_agree_cent": 0,
+      "dividends19": 1,
+      "dividends20": 1,
+      "dividends23": 1,
+      "dividends24": 1,
+      "split_2020-08-31_4:1": 1
+    },
+    "CAT": {
+      "E20_adj": 126,
+      "E20_close": 126,
+      "E24_adj": 126,
+      "E24_close": 126,
+      "J20_adj": 126,
+      "J20_close": 126,
+      "close_agree_cent": 126,
+      "dividends19": 1,
+      "dividends20": 1,
+      "dividends23": 1,
+      "dividends24": 1
+    },
+    "CVX": {
+      "E20_adj": 126,
+      "E20_close": 126,
+      "E24_adj": 126,
+      "E24_close": 126,
+      "J20_adj": 126,
+      "J20_close": 126,
+      "close_agree_cent": 126,
+      "dividends19": 1,
+      "dividends20": 1,
+      "dividends23": 1,
+      "dividends24": 1
+    },
+    "DIS": {
+      "E20_adj": 126,
+      "E20_close": 126,
+      "E24_adj": 126,
+      "E24_close": 126,
+      "J20_adj": 126,
+      "J20_close": 126,
+      "close_agree_cent": 126,
+      "dividends19": 1,
+      "dividends23": 1
+    },
+    "JNJ": {
+      "E20_adj": 126,
+      "E20_close": 126,
+      "E24_adj": 126,
+      "E24_close": 126,
+      "J20_adj": 126,
+      "J20_close": 126,
+      "close_agree_cent": 126,
+      "dividends19": 1,
+      "dividends20": 1,
+      "dividends23": 1,
+      "dividends24": 1
+    },
+    "JPM": {
+      "E20_adj": 126,
+      "E20_close": 126,
+      "E24_adj": 126,
+      "E24_close": 126,
+      "J20_adj": 126,
+      "J20_close": 126,
+      "close_agree_cent": 126,
+      "dividends19": 1,
+      "dividends20": 1,
+      "dividends23": 1,
+      "dividends24": 1
+    },
+    "KO": {
+      "E20_adj": 126,
+      "E20_close": 126,
+      "E24_adj": 126,
+      "E24_close": 126,
+      "J20_adj": 126,
+      "J20_close": 126,
+      "close_agree_cent": 126,
+      "dividends19": 1,
+      "dividends20": 1,
+      "dividends23": 1,
+      "dividends24": 1
+    },
+    "MSFT": {
+      "E20_adj": 126,
+      "E20_close": 126,
+      "E24_adj": 126,
+      "E24_close": 126,
+      "J20_adj": 126,
+      "J20_close": 126,
+      "close_agree_cent": 126,
+      "dividends19": 1,
+      "dividends20": 1,
+      "dividends23": 1,
+      "dividends24": 1
+    },
+    "RSP": {
+      "J20_adj": 126,
+      "J20_close": 126,
+      "close_agree_cent": 0
+    },
+    "SPY": {
+      "J20_adj": 126,
+      "J20_close": 126,
+      "close_agree_cent": 0
+    },
+    "WMT": {
+      "E20_adj": 126,
+      "E20_close": 126,
+      "E24_adj": 126,
+      "E24_close": 126,
+      "J20_adj": 126,
+      "J20_close": 126,
+      "agree_after_ratio": 126,
+      "close_agree_cent": 0,
+      "dividends19": 1,
+      "dividends20": 1,
+      "dividends23": 1,
+      "dividends24": 1,
+      "split_2024-02-26_3:1": 1,
+      "splits24": 1
+    },
+    "XLE": {
+      "J20_adj": 126,
+      "J20_close": 126,
+      "close_agree_cent": 0
+    },
+    "XLK": {
+      "J20_adj": 126,
+      "J20_close": 126,
+      "close_agree_cent": 0
+    },
+    "XOM": {
+      "E20_adj": 126,
+      "E20_close": 126,
+      "E24_adj": 126,
+      "E24_close": 126,
+      "J20_adj": 126,
+      "J20_close": 126,
+      "close_agree_cent": 126,
+      "dividends19": 1,
+      "dividends20": 1,
+      "dividends23": 1,
+      "dividends24": 1
+    }
+  },
+  "sec": {
+    "AAPL": {
+      "annual": {
+        "accepted": "2026-11-03T13:05:15.000Z",
+        "accession": "0000320193-26-000026",
+        "fact_rows": 1,
+        "newer_amendments": 0
+      },
+      "cik": "0000320193",
+      "cover": {
+        "accepted": "2026-11-03T13:05:15.000Z",
+        "accession": "0000320193-26-000026",
+        "fact_rows": 1,
+        "newer_amendments": 0
+      },
+      "hashes": [
+        "303b9b9a5b32474c109f1760e5035185f7aee83f526b597d6ef276b89eed535a",
+        "f085735b4d08fb116ade18d24247ffabe11df8eb52eae6556b165831f15ef1ad"
+      ],
+      "matches": true,
+      "split": {
+        "accn": "0000320193-20-000096",
+        "end": "2020-08-28",
+        "val": 4
+      },
+      "symbols": 1
+    },
+    "CAT": {
+      "annual": {
+        "accepted": "2026-02-13T15:18:27.000Z",
+        "accession": "0000018230-26-000008",
+        "fact_rows": 0,
+        "newer_amendments": 0
+      },
+      "cik": "0000018230",
+      "cover": {
+        "accepted": "2026-11-04T15:49:09.000Z",
+        "accession": "0000018230-26-000057",
+        "fact_rows": 1,
+        "newer_amendments": 0
+      },
+      "hashes": [
+        "2608478608d861ee84282c7cb0e106d0ee6d00232738f49f70e2021d68c6a5d6",
+        "0fe50d57bf90ee91f2997ca309353b4b86c2adc192ba9c469623ea7c2f52cfb7"
+      ],
+      "matches": true,
+      "symbols": 1
+    },
+    "CVX": {
+      "annual": {
+        "accepted": "2026-02-24T20:03:12.000Z",
+        "accession": "0000093410-26-000078",
+        "fact_rows": 1,
+        "newer_amendments": 0
+      },
+      "cik": "0000093410",
+      "cover": {
+        "accepted": "2026-11-05T16:20:55.000Z",
+        "accession": "0000093410-26-000200",
+        "fact_rows": 1,
+        "newer_amendments": 0
+      },
+      "hashes": [
+        "6254ea54e1b290e823e4a122e1bb5c1ce2b6f56171adaa9e598374b58e92d177",
+        "43eaec6a9fa044700a81b6c2283acf92d0e29e710c1c33150429ef5e68e70336"
+      ],
+      "matches": true,
+      "symbols": 1
+    },
+    "DIS": {
+      "annual": {
+        "accepted": "2026-11-17T11:32:32.000Z",
+        "accession": "0001744489-26-000066",
+        "fact_rows": 1,
+        "newer_amendments": 0
+      },
+      "cik": "0001744489",
+      "cover": {
+        "accepted": "2026-11-17T11:32:32.000Z",
+        "accession": "0001744489-26-000066",
+        "fact_rows": 1,
+        "newer_amendments": 0
+      },
+      "hashes": [
+        "3fe2ecc099a174bce4155efc0381e2959487d85ec313caf134c539fc4ea28460",
+        "e1ec77cdb22f421ebc1d9c03c4a46526ad642a668682e50a9e8cdf262c81b210"
+      ],
+      "matches": true,
+      "symbols": 1
+    },
+    "JNJ": {
+      "annual": {
+        "accepted": "2026-02-11T21:06:11.000Z",
+        "accession": "0000200406-26-000016",
+        "fact_rows": 1,
+        "newer_amendments": 0
+      },
+      "cik": "0000200406",
+      "cover": {
+        "accepted": "2026-10-21T20:18:47.000Z",
+        "accession": "0000200406-26-000197",
+        "fact_rows": 1,
+        "newer_amendments": 0
+      },
+      "hashes": [
+        "535894c4a5391007e6a77c8b9f0ab39996f11d78eb6e2c41edb680beb4d6cdec",
+        "9ce98e50414e9a6704eaf485e1868c2298c6ae36acc85a82c0a3737485303be7"
+      ],
+      "matches": true,
+      "symbols": 1
+    },
+    "JPM": {
+      "annual": {
+        "accepted": "2026-02-13T21:20:00.000Z",
+        "accession": "0001628280-26-008131",
+        "fact_rows": 1,
+        "newer_amendments": 0
+      },
+      "cik": "0000019617",
+      "cover": {
+        "accepted": "2026-11-03T21:17:12.000Z",
+        "accession": "0001628280-26-069523",
+        "fact_rows": 1,
+        "newer_amendments": 0
+      },
+      "hashes": [
+        "de64e83f644772a3e7eb527bc985f041696165cec43278b3b48fecaf8a619a14",
+        "b24aa8dd923e76ca1ac8667c71f6356c1fadaffbe6ec8c0697b183cd8479a3be"
+      ],
+      "matches": true,
+      "symbols": 9
+    },
+    "KO": {
+      "annual": {
+        "accepted": "2026-02-20T14:46:32.000Z",
+        "accession": "0001628280-26-010047",
+        "fact_rows": 1,
+        "newer_amendments": 0
+      },
+      "cik": "0000021344",
+      "cover": {
+        "accepted": "2026-10-28T18:22:38.000Z",
+        "accession": "0001628280-26-067844",
+        "fact_rows": 1,
+        "newer_amendments": 0
+      },
+      "hashes": [
+        "bbbc3859ab5f89d1238b05b9ada1dedd47ead60afc48fa1b5b4e19a762b787ab",
+        "87a4173fcd3d662d18d19e0e885095aa5e3812b74c54d1ee55808ff1540a8081"
+      ],
+      "matches": true,
+      "symbols": 1
+    },
+    "MSFT": {
+      "annual": {
+        "accepted": "2026-07-29T20:08:01.000Z",
+        "accession": "0001193125-26-323660",
+        "fact_rows": 1,
+        "newer_amendments": 0
+      },
+      "cik": "0000789019",
+      "cover": {
+        "accepted": "2026-10-28T20:07:39.000Z",
+        "accession": "0001193125-26-436133",
+        "fact_rows": 1,
+        "newer_amendments": 0
+      },
+      "hashes": [
+        "d703510240333bf6f8f1e268dc95041631096750453829139c3a2a15067fd453",
+        "8c1903c041f5c27e86ed15f37debb1f41882b7904bba129ef9edc76478b1e8ea"
+      ],
+      "matches": true,
+      "symbols": 1
+    },
+    "WMT": {
+      "annual": {
+        "accepted": "2026-03-13T20:06:24.000Z",
+        "accession": "0000104169-26-000055",
+        "fact_rows": 1,
+        "newer_amendments": 0
+      },
+      "cik": "0000104169",
+      "cover": {
+        "accepted": "2026-11-30T21:08:59.000Z",
+        "accession": "0000104169-26-000174",
+        "fact_rows": 1,
+        "newer_amendments": 0
+      },
+      "hashes": [
+        "4bffdb04f68251916edc0597d1f9c9824f9f5a31df363102390f8d9d84b304b8",
+        "05aff527f9a1343daa31292b3747885b9dc4dade59223c65e2e142698f9fe93b"
+      ],
+      "matches": true,
+      "split": {
+        "accn": "0000104169-24-000105",
+        "end": "2024-02-23",
+        "val": 3
+      },
+      "symbols": 1
+    },
+    "XOM": {
+      "annual": null,
+      "cik": "0002115436",
+      "cover": {
+        "accepted": "2026-11-02T17:41:17.000Z",
+        "accession": "0002115436-26-000020",
+        "fact_rows": 1,
+        "newer_amendments": 0
+      },
+      "hashes": [
+        "d005ad094727d7d8d9484cc2823bc7c20e7cbf6a48c4e3fc13512147b0d4c940",
+        "a645889498c0edf616388372a882fc895a0ed1e6f0e5e3892b99388302552d21"
+      ],
+      "matches": true,
+      "symbols": 1
+    }
+  },
+  "windows": [
+    [
+      "2019-10-01",
+      "2020-03-31",
+      126
+    ],
+    [
+      "2023-09-28",
+      "2024-03-28",
+      126
+    ]
+  ]
+}
