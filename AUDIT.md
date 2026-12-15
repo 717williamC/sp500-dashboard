@@ -39,3 +39,22 @@ Pass the eligible panel and explicit aligned boolean signals to research.events.
 research.data.filing_snapshot excludes undated and same-day filings before legacy extraction, conservatively losing pre-close releases. Requires session date supplied by caller. Raw market_cap and action_return are separate reconciliation helpers. Never pass split-normalized Yahoo Close as raw. No vendor action completeness guarantee.
 
 This opt-in layer leaves every legacy command, export and model unchanged. P1 remains open for timestamped source adapters and provenance, historical security/sector links and delisting coverage by year, exchange calendar verification, SEC context reconciliation, sector/residual factors, weighted coverage rules and end-to-end parity. No promotion before review. Rollback by discontinuing research imports or reverting these additive branch commits in reverse order.
+
+## Phase 1 continuation after ec63ad3
+
+[Validation report](PHASE1_VALIDATION.md) · [Yearly coverage](phase1/coverage.csv) · [Unresolved and excluded rows](phase1/exceptions.csv) · [Matched dates](phase1/dates.csv)
+
+These findings supersede the initial P1 limitations only where listed. All baseline file/line references above remain unchanged.
+
+| Original method | Research status | Evidence |
+|---|---|---|
+| Full-sample price-count filter and missing-history exclusion | Removed in replay. Every month-end member enters the waterfall. Identity remains a ticker proxy. | research/replay.py, phase1/coverage.csv |
+| Stale exit substitution and dropping unavailable basket legs | Corrected in cohort. Entries persist through gaps. Missing maturity marks stay unresolved. Explicit cash settlement is supported, synthetic only. | research/study.py, tests/test_phase1.py |
+| Pooled Edge and independent observations | Added event and date weighting, paired SPY/RSP/universe and session-distance HAC. Historical run covers one momentum definition only. | phase1/dates.csv |
+| Technical next-close entry | Reproduced on verified sessions. Legacy ETF timing corrected in an isolated exposure helper only. | research/timebase.py, Clock.test_etf |
+| Calendar-only SEC availability | Research extraction supports accession dissemination times, conservative fallback. No real timestamp backfill. | research/data.py, Clock.test_early_close |
+| Partial-month residual assignment and missing-filter mismatch | Reproduced regression formula, corrected calendar, expiry, rank pool and filter in common research functions. Synthetic prefix parity only. | research/signals.py, Signals tests |
+| Selection using 2019+ and overlapping labels | No calibration or tuning in replay. Purged split and embargo implemented separately. Legacy selector remains quarantined from replay. | research_split, phase1/dates.csv |
+| Live tracker, legacy stop exits, accounting ratios, portfolio costs and risk metrics | Diagnosed only. No implementation changes. | P0 inventory |
+
+Use study.cohort for attrition-aware diagnostics. The original research.events.matched remains a lower-level paired endpoint helper without settlement or coverage logic. The historical experiment uses no SEC or watchlist data. All changes are opt-in. No production commands, models, workflows, or legacy artifacts changed. No Phase 2 work authorized by this report.
