@@ -96,11 +96,34 @@ function stamp(i) {
   const [name, date, ...args] = feeds[i];
   return esc(name) + " · " + esc(date) + " · " + status(date, ...args);
 }
-const alerts = feeds.filter(
-  ([, ...args]) => status(...args) !== "Recent",
-).length;
-$("sources").innerHTML =
-  `<i class="${alerts ? "warn" : ""}"></i>Data status · ${alerts ? alerts + " alerts" : "Recent"} &nbsp;⌄`;
+function health() {
+  const issues = feeds
+    .filter(([, ...args]) => status(...args) !== "Recent")
+    .map(([name, ...args]) => name + " · " + status(...args));
+  if (!D.confirmed || D.watch.length !== D.watchTotal)
+    issues.push(
+      "Partial watchlist · " + D.watch.length + " of " + (D.watchTotal ?? NA),
+    );
+  if (
+    new Set([D.technical, D.fundamental, D.watchDate, D.watchFund, D.etf])
+      .size !== 1
+  )
+    issues.push("Source date mismatch");
+  const ids = new Set(D.equities.map((r) => r.t));
+  if (ids.size !== D.funds.length || D.funds.some((r) => !ids.has(r.t)))
+    issues.push("Ticker coverage mismatch");
+  return issues;
+}
+function refreshHealth() {
+  const issues = health();
+  $("sources").innerHTML =
+    `<i class="${issues.length ? "warn" : ""}"></i>Data status · ${issues.length ? issues.length + (issues.length === 1 ? " alert" : " alerts") : "Recent"} ⌄`;
+  $("health").textContent = issues.join("  •  ");
+  $("health").hidden = !issues.length;
+}
+refreshHealth();
+setInterval(refreshHealth, 60000);
+document.addEventListener("visibilitychange", refreshHealth);
 function modal(name, body) {
   $("title").textContent = name;
   $("detail").innerHTML = body;
@@ -110,13 +133,16 @@ $("close").onclick = () => document.querySelector("dialog").close();
 $("sources").onclick = () =>
   modal(
     "Data status",
-    feeds.map((f, i) => '<p class="line">' + stamp(i) + "</p>").join("") +
+    "<p>" +
+      esc(health().join(" • ")) +
+      "</p>" +
+      feeds.map((f, i) => '<p class="line">' + stamp(i) + "</p>").join("") +
       D.provenance
         .map(
           (
             r,
           ) => `<details><summary>${esc(r.file)} · ${fmt(r.count)} ${esc(r.unit)}</summary>
-      <p>${esc(r.date)} · ${esc(r.schema)}</p>SHA-256 <code>${esc(r.sha)}</code></details>`,
+      <p>${esc(r.date)} · ${esc(r.schema)} · Generated ${esc(r.generated_at)}</p>SHA-256 <code>${esc(r.sha)}</code></details>`,
         )
         .join("") +
       "<p>Frozen local exports. Age in UTC calendar days. Stale after 4 days for daily sources, 10 for weekly and SEC, 40 for monthly. Tracking uses the latest cohort date. Event study uses the window end. Recent does not guarantee complete coverage.</p>",
@@ -380,6 +406,7 @@ function render() {
     if (
       names.length >= 1 &&
       names.length <= 2 &&
+      new Set(names).size === names.length &&
       names.every((t) => symbols.includes(t))
     )
       company(names);
@@ -462,23 +489,29 @@ function render() {
             D.watch.length +
             " of " +
             (D.watchTotal ?? NA) +
-            " published qualifiers. Partial export. Separate watch score.",
+            (D.confirmed
+              ? " confirmed producer qualifiers. Separate watch score."
+              : " published qualifiers. Partial export. Separate watch score."),
         ],
-        [
-          "Reconstructed watchlist",
-          D.reconstructed,
-          { ...watchCols, origin: "Evidence" },
-          D.reconstructed.length
-            ? stamp(5) +
-              " · " +
-              D.reconstructed.length +
-              " rule matches. " +
-              D.watch.length +
-              " published, " +
-              (D.reconstructed.length - D.watch.length) +
-              " reconstructed only. No independent confirmation of remaining identities."
-            : "Unavailable · Rule or source reconciliation incomplete.",
-        ],
+        ...(D.confirmed
+          ? []
+          : [
+              [
+                "Reconstructed watchlist",
+                D.reconstructed,
+                { ...watchCols, origin: "Evidence" },
+                D.reconstructed.length
+                  ? stamp(5) +
+                    " · " +
+                    D.reconstructed.length +
+                    " rule matches. " +
+                    D.watch.length +
+                    " published, " +
+                    (D.reconstructed.length - D.watch.length) +
+                    " reconstructed only. No independent confirmation of remaining identities."
+                  : "Unavailable · Rule or source reconciliation incomplete.",
+              ],
+            ]),
         [
           "Insider screen",
           D.suggested,

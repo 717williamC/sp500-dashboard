@@ -13,6 +13,7 @@
 </aside>
 <main>
 <header><button id="menu" aria-expanded="false" aria-controls="rail" aria-label="Navigation">☰</button><b>S&amp;P 500</b><span class="muted"> / &nbsp;Research workspace</span><button id="sources"></button></header>
+<div id="health" role="status" hidden></div>
 <section id="content" tabindex="-1"></section>
 </main>
 <dialog aria-labelledby="title"><button id="close" aria-label="Close">×</button><h2 id="title"></h2><div id="detail"></div></dialog>

@@ -26,6 +26,11 @@ const fs = require("node:fs");
         path: path.resolve(__dirname, "dist", width + ".png"),
         fullPage: true,
       });
+      assert.match(
+        await page.innerText("#health"),
+        /Partial watchlist · 40 of 69/,
+      );
+      assert.doesNotMatch(await page.innerText("#sources"), /Recent/);
       await page.click("#sources");
       assert.equal(await page.locator("dialog code").count(), 7);
       assert.match(await page.innerText("dialog"), /SEC cache/);
@@ -78,6 +83,19 @@ const fs = require("node:fs");
           await page.press("#peer", "Enter");
           await page.waitForSelector("#content h1:text('Company comparison')");
           assert.equal(await page.locator(".research").count(), 4);
+          assert.match(
+            await page.innerText(".contrast"),
+            /Momentum 8.00 higher/,
+          );
+          assert.match(
+            await page.innerText(".contrast"),
+            /Pullback 7.00 lower/,
+          );
+          assert.match(await page.innerText(".contrast"), /Revenue down 5%/);
+          assert.match(
+            await page.innerText("#content"),
+            /Historical company trends unavailable/,
+          );
           assert(
             await page.evaluate(
               () => document.documentElement.scrollWidth <= innerWidth,
@@ -193,6 +211,16 @@ const fs = require("node:fs");
         );
         assert.equal(await page.evaluate(() => status(null, 1)), "Undated");
         assert.equal(await page.evaluate(() => status(null, 0)), "Missing");
+        assert.match(await page.innerText("#health"), /Fundamentals · Stale/);
+        assert.match(await page.innerText("#health"), /Source date mismatch/);
+        assert.match(
+          await page.innerText("#health"),
+          /Ticker coverage mismatch/,
+        );
+        await page.evaluate(() => (location.hash = "#company/NO-SUCH-TICKER"));
+        await page.waitForSelector("h1:text('Company unavailable')");
+        await page.evaluate(() => (location.hash = "#company/MPC/CVX"));
+        await page.waitForSelector("p:text('Comparison unavailable')");
         await page.evaluate(() => (location.hash = "#company/MMM"));
         await page.waitForSelector("#primary");
         assert.match(await page.innerText("#content"), /Stale/);
@@ -200,6 +228,33 @@ const fs = require("node:fs");
           await page.innerText(".research:first-child"),
           /Unavailable/,
         );
+      }
+      if (width === 320) {
+        // Render the actual failure document from a disposable malformed build.
+        const failed = require("node:child_process").execFileSync(
+          "python",
+          [
+            "-B",
+            "-c",
+            `
+from dashboard_v2.test_release import Release
+case=Release()
+case.setUp()
+try:
+    case.bundle()
+    case.docs["technical"]["schema"]="bad"
+    case.pin()
+    print(case.run_build(*case.args,ok=False))
+finally:
+    case.doCleanups()
+`,
+          ],
+          { cwd: path.resolve(__dirname, ".."), encoding: "utf8" },
+        );
+        await page.goto("about:blank");
+        await page.setContent(failed);
+        assert.equal(await page.textContent("h1"), "Data unavailable");
+        assert.equal(await page.locator("#sources").count(), 0);
       }
       assert.deepEqual(errors, []);
       await page.close();

@@ -608,3 +608,15 @@ dialog::backdrop {
 .companies strong {
   margin-top: 5px;
 }
+#health {
+  background: #fff3db;
+  color: #744105;
+  padding: 9px 3%;
+  font-size: 13px;
+}
+.contrast {
+  margin: 14px 0;
+}
+.contrast p:last-child {
+  margin-bottom: 0;
+}

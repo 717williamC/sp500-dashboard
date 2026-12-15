@@ -37,6 +37,47 @@ function metricLabel(k) {
     ? `<button class="hint" data-hint="${esc(k)}" title="${esc(text)}" aria-label="${esc(k)} definition">${k} ⓘ</button>`
     : esc(k);
 }
+function comparison([left, right]) {
+  const a = fundamental.get(left),
+    b = fundamental.get(right);
+  const ta = technical.get(left),
+    tb = technical.get(right);
+  if (!a || !b || !ta || !tb || D.technical !== D.fundamental || !D.technical)
+    return '<p class="warning">Comparison unavailable · Missing records or mismatched dates.</p>';
+  const differences = (x, y, fields) =>
+    fields
+      .map(([key, label]) => {
+        if (!num(x[key]) || !num(y[key])) return esc(label) + " unavailable";
+        const gap = Number(x[key].toFixed(2)) - Number(y[key].toFixed(2));
+        return (
+          esc(label) +
+          (Math.abs(gap) < 0.005
+            ? " tied"
+            : " " +
+              Math.abs(gap).toFixed(2) +
+              " " +
+              (gap > 0 ? "higher" : "lower"))
+        );
+      })
+      .join(" · ");
+  const flags = (r) =>
+    Array.isArray(r.flags)
+      ? r.flags.map(esc).join(", ") || "None reported"
+      : NA;
+  return `<article class="panel contrast"><h2>${esc(left)} relative to ${esc(right)}</h2>
+ <p>Technical percentiles · ${differences(ta, tb, [
+   ["mp", "Momentum"],
+   ["pp", "Pullback"],
+ ])}</p>
+ <p>Sector scores · ${differences(a, b, [
+   ["Quality", "Quality"],
+   ["Strength", "Strength"],
+   ["Value", "Value"],
+   ["Growth", "Growth"],
+ ])}</p>
+ <p>Differences in displayed points. Higher pullback means lower relative RSI. Sector scores use each company’s own peer group. Fiscal periods may differ.</p>
+ <b>Reported flags</b><p>${esc(left)} · ${flags(a)}<br>${esc(right)} · ${flags(b)}</p></article>`;
+}
 function company(names) {
   const [first, second] = names;
   const title = (t) => technical.get(t)?.n || fundamental.get(t)?.name || NA;
@@ -105,6 +146,8 @@ function company(names) {
  <p role="status" id="message"></p>
  ${second ? `<div class="signals companies">${names.map((t) => `<div><a href="${symbolRoute(t)}">${esc(t)} · ${esc(title(t))}</a><strong>${money(technical.get(t)?.c)} &nbsp; ${change(technical.get(t)?.chg)}</strong></div>`).join("")}</div>` : ""}
  <p>Current ticker lookup only. Historical identity and filing availability unverified. Source dates have no intraday timestamps.</p>
+ ${second ? comparison(names) : ""}
+ <p>Historical company trends unavailable · No verified dated share-class series.</p>
  ${formula}
  <div class="models">${Object.keys(values[0])
    .map(
