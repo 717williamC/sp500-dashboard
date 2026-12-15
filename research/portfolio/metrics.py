@@ -15,6 +15,9 @@ class Comparison:
     rolling: pd.DataFrame
     annual: pd.DataFrame
     summary: pd.DataFrame
+    benchmark_mode: str
+    entry: pd.Timestamp
+    auction: str
 
 
 def _ratio(mean, sd):
@@ -38,7 +41,8 @@ def _regression(y, x, lags):
     return coef[1], coef[0] * 252, np.sqrt(max(0., variance[0, 0])) * 252
 
 
-def compare(simulation, benchmarks, *, window=63, lags=5):
+def compare(simulation, benchmarks, *, window=63, lags=5,
+            benchmark_mode="fully_invested", benchmark_opens=None):
     """Columns are positive total-return levels, e.g. SPY, RSP or a custom index."""
     days = verified(simulation.net.daily.index)
     if (not benchmarks.index.equals(days) or not benchmarks.columns.is_unique
@@ -57,7 +61,36 @@ def compare(simulation, benchmarks, *, window=63, lags=5):
     if (len(days) < 3 or not np.isfinite(nav).all().all() or (nav.iloc[:-1] <= 0).any().any()
             or not np.isfinite(rf).all()):
         raise ValueError("Incomplete path, insufficient data or undefined post-ruin return")
-    levels = benchmarks.div(benchmarks.iloc[0]) * nav.net.iloc[0]
+    if benchmark_mode not in ("fully_invested", "execution_matched"):
+        raise ValueError("Unknown benchmark mode")
+    matched = benchmark_mode == "execution_matched"
+    auction = simulation.execution if matched else "initial_close"
+    entry = days[0]
+    if matched:
+        trades = simulation.net.trades
+        buys = trades.loc[trades.notional > 0, "fill"]
+        if buys.empty:
+            raise ValueError("No portfolio entry to match")
+        entry = buys.iloc[0]
+    if auction == "next_open":
+        if (benchmark_opens is None or not benchmark_opens.index.equals(days)
+                or not benchmark_opens.columns.equals(benchmarks.columns)
+                or benchmark_opens.isna().any().any()
+                or not np.isfinite(benchmark_opens).all().all()
+                or (benchmark_opens <= 0).any().any()):
+            raise ValueError("Aligned positive total-return opens required")
+        base = benchmark_opens.loc[entry]
+    else:
+        if benchmark_opens is not None:
+            raise ValueError("Unused benchmark opens")
+        base = benchmarks.loc[entry]
+    cash_path = (1 + simulation.cash_returns.loc[:entry]).cumprod() * nav.net.iloc[0]
+    levels = benchmarks.div(base) * cash_path.iloc[-1]
+    if matched:
+        waiting = cash_path.iloc[:-1].to_numpy()[:, None]
+        levels.iloc[:len(waiting)] = np.repeat(waiting, len(levels.columns), axis=1)
+    if not np.isfinite(levels).all().all() or (levels <= 0).any().any():
+        raise ValueError("Invalid benchmark path")
     nav = nav.join(levels)
     returns = nav.pct_change(fill_method=None).iloc[1:]
     trailing = nav / nav.shift(window) - 1
@@ -87,4 +120,12 @@ def compare(simulation, benchmarks, *, window=63, lags=5):
                 beta=beta, alpha=alpha, alpha_hac_se=se)
     summary = pd.DataFrame.from_dict(rows, orient="index")
     summary.index.names = ["book", "benchmark"]
-    return Comparison(nav, returns, pd.DataFrame(excess), pd.DataFrame(rolling), annual, summary)
+    summary["benchmark_mode"] = benchmark_mode
+    summary["entry"] = entry
+    summary["auction"] = auction
+    active_daily = pd.DataFrame(excess)
+    active_rolling = pd.DataFrame(rolling)
+    for table in (nav, returns, active_daily, active_rolling, annual):
+        table.attrs.update(benchmark_mode=benchmark_mode, entry=entry, auction=auction)
+    return Comparison(nav, returns, active_daily, active_rolling,
+                      annual, summary, benchmark_mode, entry, auction)

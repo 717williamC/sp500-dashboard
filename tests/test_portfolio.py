@@ -101,7 +101,7 @@ class Accounting(unittest.TestCase):
     def test_merger_with_existing_holding(self):
         self.t["A"], self.t["B"] = .5, .5
         self.p.iloc[2:, 0] = np.nan
-        b = self.book(Action(self.d[2], "A", "merger", ratio=2, successor="B", cash=10))
+        b = self.book(Action(self.d[2], "A", "merger", ratio=2, successor="B", cash=10, pay=self.d[2]))
         self.assertEqual(b.shares.B.iloc[2], 20)
         self.assertEqual(b.shares.A.iloc[2], 0)
         self.assertEqual(b.daily.nav.iloc[2], 1050)
@@ -348,7 +348,7 @@ class EdgeCases(unittest.TestCase):
     def test_no_repurchase_or_security_reuse(self):
         t = self.target.copy()
         t.loc[self.days[2]] = 1.
-        e = Action(self.days[2], "A", "delist", cash=10)
+        e = Action(self.days[2], "A", "delist", cash=10, pay=self.days[2])
         s = simulate(self.close, t, actions=[e], bps=0)
         self.assertEqual(s.net.daily.order.iloc[3], "cancelled")
         with self.assertRaises(ValueError):

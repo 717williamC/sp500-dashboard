@@ -5,7 +5,11 @@ from math import isfinite
 import numpy as np
 import pandas as pd
 
-from ..timebase import verified
+from ..timebase import verified, exchange
+
+
+UNSUPPORTED = {'unknown', 'spinoff', 'contingent', 'cash_in_lieu'}
+TERMINAL = UNSUPPORTED | {'merger', 'delist'}
 
 
 @dataclass(frozen=True)
@@ -34,14 +38,17 @@ class Simulation:
     targets: pd.DataFrame
     cash_returns: pd.Series
     execution: str
+    weight_basis: str
 
 
 def _schedule(events, days, names):
     schedule = {}
     for e in events:
         if (e.day not in days or not isinstance(e.day, pd.Timestamp) or e.symbol not in names
-                or e.kind not in {"split", "dividend", "merger", "delist", "unknown"}):
+                or e.kind not in TERMINAL | {"split", "dividend"}):
             raise ValueError("Invalid action, date or security")
+        if any(isinstance(value, (bool, np.bool_)) for value in (e.cash, e.ratio)):
+            raise ValueError("Boolean action terms are ambiguous")
         if e.cash is not None and (not isfinite(e.cash) or e.cash < 0
                                    or e.kind not in {"dividend", "merger", "delist"}):
             raise ValueError("Invalid cash terms")
@@ -52,7 +59,8 @@ def _schedule(events, days, names):
                                         or e.successor == e.symbol):
             raise ValueError("Invalid successor")
         if e.pay is not None and (e.kind not in {"dividend", "merger", "delist"}
-                                  or not isinstance(e.pay, pd.Timestamp) or e.pay not in days or e.pay < e.day):
+                                  or not isinstance(e.pay, pd.Timestamp) or e.pay not in exchange().sessions
+                                  or e.pay < e.day):
             raise ValueError("Invalid payment date")
         group = schedule.setdefault(e.day, [])
         if any(old.symbol == e.symbol or old.successor == e.symbol
@@ -64,7 +72,7 @@ def _schedule(events, days, names):
         for event in schedule[date]:
             if event.symbol in terminal or event.successor in terminal:
                 raise ValueError("Action references a retired security ID")
-            if event.kind in ("delist", "merger", "unknown"):
+            if event.kind in TERMINAL:
                 terminal.add(event.symbol)
     return schedule
 
@@ -88,6 +96,11 @@ def _rebalance(quantity, cash, marks, target, rate):
     residual = capital - desired.sum() - fee
     if residual < -1e-10 * max(capital, 1):
         raise ArithmeticError("Negative cash")
+    # An exhausted budget must not finance a later order with rounding dust.
+    if target.sum() >= 1.:
+        if abs(residual) > 1e-10 * max(capital, 1):
+            raise ArithmeticError("Unreconciled full investment")
+        residual = 0.
     return desired / marks, max(0., residual), delta, fee, capital
 
 
@@ -109,11 +122,11 @@ def _book(close, fills, targets, actions, cash_rates, initial, rate):
             key, kind = event.symbol, event.kind
             j = names.get_loc(key)
             units = shares[j]
-            if kind in ("delist", "merger", "unknown"):
+            if kind in TERMINAL:
                 retired.add(key)
             if not units:
                 continue
-            if (kind == "unknown" or (kind in ("split", "merger") and event.ratio is None)
+            if (kind in UNSUPPORTED or (kind in ("split", "merger") and event.ratio is None)
                     or (kind == "merger" and event.successor is None)
                     or (kind != "split" and event.cash is None)):
                 blocked.add(f"unknown_{kind}:{key}")
@@ -126,7 +139,13 @@ def _book(close, fills, targets, actions, cash_rates, initial, rate):
             if kind in ("merger", "delist"):
                 shares[j] = 0
             amount = units * event.cash
-            if event.pay is None or event.pay == day:
+            if not amount:
+                continue
+            if event.pay is None:
+                # Fixed entitlement, but availability cannot be reconstructed.
+                unpaid[None] = unpaid.get(None, 0.) + amount
+                blocked.add(f"unknown_payment:{key}")
+            elif event.pay == day:
                 cash += amount
             else:
                 unpaid[event.pay] = unpaid.get(event.pay, 0.) + amount
@@ -150,6 +169,11 @@ def _book(close, fills, targets, actions, cash_rates, initial, rate):
                 volume = np.abs(delta).sum()
                 denominator = capital + sum(unpaid.values())
                 turnover = volume / denominator if denominator else 0.
+                if not capital and target.any():
+                    status = "cancelled"
+                    notes.append("no_liquid_capital")
+                elif not volume:
+                    status = "unchanged"
                 for j in np.flatnonzero(delta):
                     trades.append((signal, day, names[j], shares[j] - before[j],
                                    marks[j], delta[j], abs(delta[j]) * rate))
@@ -180,8 +204,10 @@ def _book(close, fills, targets, actions, cash_rates, initial, rate):
 
 
 def simulate(close, targets, *, initial=100_000., bps=10., execution="next_close",
-             opening=None, actions=(), cash_returns=None):
+             opening=None, actions=(), cash_returns=None, weight_basis="liquid"):
     """Sparse target rows decided after close. A row of zeros explicitly goes to cash."""
+    if weight_basis != "liquid":
+        raise ValueError("Only liquid targets supported. Total NAV includes unspendable claims.")
     days = verified(close.index)
     names = close.columns
     if (not len(names) or not names.is_unique or not all(isinstance(k, str) for k in names)
@@ -205,4 +231,4 @@ def simulate(close, targets, *, initial=100_000., bps=10., execution="next_close
         raise ValueError("Cash returns must align and start at zero")
     schedule = _schedule(actions, days, names)
     args = close, fills, targets, schedule, rates, float(initial)
-    return Simulation(_book(*args, 0.), _book(*args, bps / 10_000), targets, rates, execution)
+    return Simulation(_book(*args, 0.), _book(*args, bps / 10_000), targets, rates, execution, weight_basis)

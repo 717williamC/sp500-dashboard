@@ -4,7 +4,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from ..timebase import verified, month_ends
+from ..timebase import verified, month_ends, exchange
 
 
 @dataclass(frozen=True)
@@ -62,7 +62,7 @@ def monthly_factors(scores, labels):
     return bins, pd.DataFrame(rows, index=dates)
 
 
-def block_interval(values, block, *, draws=2000, confidence=.95, seed=0):
+def block_interval(values, block, *, draws=2000, confidence=.95, seed=0, grid="daily"):
     """Circular date-block percentile interval for mean, jointly across columns."""
     if (not isinstance(values.index, pd.DatetimeIndex) or values.index.hasnans
             or not values.index.is_unique or not values.index.is_monotonic_increasing
@@ -71,6 +71,15 @@ def block_interval(values, block, *, draws=2000, confidence=.95, seed=0):
             or type(block) is not int or block < 1 or len(values) < 2 * block
             or type(draws) is not int or draws < 2 or not 0 < confidence < 1):
         raise ValueError("Need ordered complete dates and at least two blocks")
+    dates = values.index
+    if grid == "daily":
+        verified(dates)
+    elif grid == "monthly":
+        sessions = exchange().sessions_in_range(dates[0], dates[-1])
+        if not dates.equals(month_ends(sessions)):
+            raise ValueError("Require consecutive XNYS month ends")
+    else:
+        raise ValueError("Unknown sampling grid")
     n = len(values)
     rng = np.random.default_rng(seed)
     data = values.to_numpy()
@@ -84,9 +93,14 @@ def block_interval(values, block, *, draws=2000, confidence=.95, seed=0):
     return pd.DataFrame(dict(mean=values.mean(), lower=lo, upper=hi))
 
 
-def holm(pvalues):
+def holm(pvalues, *, family=None):
     """Step-down family-wise adjusted p values. Provide every prespecified trial."""
-    if (pvalues.empty or not pvalues.index.is_unique or pvalues.isna().any()
+    if family is not None:
+        expected = pd.Index(family)
+        if not expected.is_unique or not expected.sort_values().equals(pvalues.index.sort_values()):
+            raise ValueError("Trial family mismatch")
+    if (pd.api.types.is_bool_dtype(pvalues) or not pd.api.types.is_numeric_dtype(pvalues)
+            or pvalues.empty or not pvalues.index.is_unique or pvalues.isna().any()
             or not pvalues.between(0, 1).all()):
         raise ValueError("Provide a complete named family of probabilities")
     ordered = pvalues.sort_values(kind="stable")
