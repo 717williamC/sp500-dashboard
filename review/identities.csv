@@ -1,0 +1,108 @@
+symbol,company,category,identity_lead,review_note
+AABA,Yahoo / Altaba,inactive,history under YHOO,YHOO operations sold; Altaba liquidation
+AET,Aetna,combination,"history December 3, 2018",CVS acquired Aetna.
+ANDV,Andeavor,combination,"history October 1, 2018",ANDV was acquired by Marathon Petroleum.
+ANRZQ,Alpha Natural Resources,inactive,history under ANR,ANR later bankruptcy symbol
+APC,Anadarko Petroleum,combination,"history August 9, 2019",Occidental Petroleum acquired Anadarko Petroleum.
+APOL,Apollo Education Group,combination,"history July 1, 2013",Taken private
+ARG,Airgas,combination,"history May 23, 2016",Airgas was acquired by Air Liquide.
+AVP,Avon Products,combination,"history March 23, 2015",Natura
+BBT,BB&T,combination,change list 2019,Truist with STI
+BCR,CR Bard,combination,"history January 3, 2018",Becton Dickinson acquired CR Bard.
+BF.B,Brown-Forman B,class,candidate,Class B absent including BF-B
+BHGE,Baker Hughes,rename,change list 2019,BKR; check legacy BHI restructuring
+BMC,BMC Software,combination,"history September 10, 2013",BMC was acquired by a consortium.
+BMS,Bemis Company,combination,"history December 5, 2014",Amcor
+BRCM,Broadcom Corporation,combination,"history February 1, 2016",Avago
+BRK.B,Berkshire Hathaway B,class,candidate,Class B absent including BRK-B
+BTUUQ,Peabody Energy,inactive,history under BTU,BTU later bankruptcy symbol
+BXLT,Baxalta,combination,"history June 3, 2016",SHPG acquired Baxalta.
+CA,CA Technologies,combination,"history November 6, 2018",CA was acquired by Broadcom.
+CAM,Cameron International,combination,"history April 4, 2016",Schlumberger acquired Cameron.
+CBE,Cooper Industries,combination,"history December 3, 2012",Cooper was acquired by Eaton Corp. (ETN)
+CBS,CBS,combination,change list 2019,ViacomCBS with VIAB
+CCE,Coca-Cola Enterprises,combination,"history May 31, 2016",Coca-Cola Enterprises merged with European bottlers.
+CEG,Constellation Energy Group,combination,"history March 13, 2012",Constellation was acquired by Exelon
+CELG,Celgene,combination,"history November 21, 2019",Bristol-Myers Squibb acquired Celgene.
+CFN,Carefusion,combination,"history March 18, 2015",Carefusion was acquired by Becton Dickinson.
+CMCSK,Comcast Series K,class,"history December 15, 2015",Comcast class consolidation
+COL,Rockwell Collins,combination,"history December 3, 2018",UTX acquired Rockwell Collins.
+COV,Covidien,combination,"history January 27, 2015",Covidien was acquired by Medtronic.
+CPGX,Columbia Pipeline Group,combination,"history July 5, 2016",CPGX was acquired by TRP.
+CSRA,CSRA,combination,"history April 4, 2018",General Dynamics acquired CSRA.
+CVC,Cablevision Systems,combination,"history June 22, 2016",Cablevision Systems was acquired by Altice.
+CVH,Coventry Health Care,combination,"history May 8, 2013",CVH was acquired by Aetna.
+DF,Dean Foods,inactive,"history May 23, 2013",Dean Foods restructuring
+DNB,Dun & Bradstreet,combination,"history April 5, 2017",Taken private
+DTV,DirecTV,combination,"history July 29, 2015",DirecTV was acquired by AT&T.
+DWDP,DuPont,complex,"history June 3, 2019",Corteva spin and DD
+EMC,EMC Corporation,combination,"history September 8, 2016",Dell acquired EMC.
+EP,El Paso Corporation,combination,"history May 17, 2012",El Paso was acquired by Kinder Morgan.
+ESRX,Express Scripts,combination,"history December 24, 2018",Cigna acquired Express Scripts.
+ESV,Ensco,complex,"history March 30, 2016",Rowan combination and Valaris rename
+EVHC,Envision Healthcare,combination,"history October 11, 2018",EVHC was acquired by KKR.
+FDO,Family Dollar,combination,"history July 8, 2015",Family Dollar was acquired.
+FII,Federated Investors,rename,"history January 2, 2013",FHI
+FRX,Forest Laboratories,combination,"history July 1, 2014",Actavis acquired Forest Laboratories.
+GAS,AGL Resources,combination,"history July 1, 2016",AGL Resources was acquired by Southern Company.
+GGP,GGP Inc.,combination,"history August 28, 2018",GGP was acquired by Brookfield Property Partners.
+GMCR,Keurig Green Mountain,combination,"history March 7, 2016",JAB Holding Company acquired Keurig Green Mountain.
+GR,Goodrich Corporation,combination,"history July 31, 2012",Goodrich was acquired by United Technologies.
+HAR,Harman International,combination,"history March 16, 2017",Samsung Electronics acquired Harman International Industries.
+HCBK,Hudson City Bancorp,combination,"history November 2, 2015",M&T
+HCP,HCP,rename,change list 2019,PEAK
+HNZ,Heinz,combination,"history June 6, 2013",HNZ was acquired by a consortium.
+HOT,Starwood Hotels and Resorts,combination,"history September 22, 2016",MAR acquired Starwood Hotels
+HRS,Harris,combination,change list 2019,L3Harris with LLL
+HSH,Sara Lee / Hillshire,complex,history under SLE,SLE split before HSH
+HSP,Hospira,combination,"history September 2, 2015",Hospira was acquired.
+JEC,Jacobs Engineering,rename,change list 2019,J
+JOY,Joy Global,combination,"history October 7, 2015",Komatsu
+KORS,Michael Kors,rename,candidate,CPRI overlaps 32 months - exclude link
+KRFT,Kraft Foods,combination,"history July 6, 2015",Kraft merged with Heinz.
+LLL,L3 Technologies,combination,"history July 1, 2019",L3 was acquired by Harris Corporation.
+LLTC,Linear Technology,combination,"history March 13, 2017",Analog Devices acquired Linear Technology.
+LO,Lorillard Tobacco Company,combination,"history June 11, 2015",Lorillard was acquired.
+LVLT,Level 3 Communications,combination,"history October 13, 2017",CenturyLink acquired Level 3 Communications.
+LXK,Lexmark,combination,"history October 1, 2012",Taken private
+MHS,Medco Health Solutions,combination,"history April 3, 2012",Medco was acquired by Express Scripts.
+MJN,Mead Johnson,combination,"history June 19, 2017",Reckitt Benckiser acquired Mead Johnson Nutrition.
+MOLX,Molex,combination,"history December 10, 2013",MOLX was acquired by Koch Industries.
+MON,Monsanto,combination,"history June 7, 2018",Bayer acquired Monsanto.
+MWV,MeadWestvaco,combination,candidate,WestRock
+NFX,Newfield Exploration,combination,"history February 15, 2019",Encana acquired Newfield Exploration.
+NVLS,Novellus Systems,combination,"history June 5, 2012",Novellus Systems was acquired by Lam Research.
+NYX,NYSE Euronext,combination,"history November 13, 2013",ICE Exchange acquired NYSE Euronext.
+PCL,Plum Creek Timber,combination,"history February 22, 2016",Weyerhaeuser acquired Plum Creek Timber.
+PCP,Precision Castparts Corporation,combination,"history February 1, 2016",Berkshire
+PETM,PetSmart,combination,"history March 12, 2015",PetSmart was acquired by private equity consortium.
+PGN,Progress Energy,combination,"history July 2, 2012",Progress Energy was acquired by Duke Energy.
+POM,Pepco Holdings,combination,"history March 30, 2016",Exelon acquired Pepco.
+PX,Praxair,combination,candidate,Linde
+RAI,Reynolds American,combination,"history July 26, 2017",British American Tobacco (NYSE MKT:BTI) acquired Reynolds American.
+RDC,Rowan Companies,combination,"history August 18, 2014",Ensco
+RHT,Red Hat,combination,"history July 15, 2019",IBM acquired Red Hat.
+S,Sprint Nextel,complex,"history July 8, 2013",Sprint Nextel ownership change; check issue identity
+SCG,SCANA,combination,"history January 2, 2019",Dominion Energy acquired SCANA.
+SHLD,Sears Holdings,inactive,"history September 5, 2012",Sears restructuring
+SIAL,Sigma-Aldrich,combination,"history November 19, 2015",Sigma-Aldrich was acquired by Merck KGaA.
+SNDK,SanDisk,combination,"history May 13, 2016",Sandisk was acquired by Western Digital.
+SNI,Scripps Networks Interactive,combination,"history March 7, 2018",Discovery Communications acquired Scripps Networks Interactive.
+SPLS,Staples,combination,"history September 18, 2017",Sycamore Partners acquired Staples.
+STI,SunTrust Banks,combination,"history December 9, 2019",BB&T acquired SunTrust to form Truist Financial.
+STJ,St Jude Medical,combination,"history January 5, 2017",Abbott Laboratories acquired St. Jude Medical.
+SVU,Supervalu,combination,"history April 23, 2012",UNFI
+SWY,Safeway,combination,"history January 27, 2015",Safeway was acquired by a private equity consortium.
+SYMC,Symantec,rename,change list 2019,NLOK after asset sale
+TE,TECO Energy,combination,"history July 1, 2016",TECO Energy was acquired by EMA.
+TEG,Integrys Energy Group,combination,"history July 1, 2015",Integrys was acquired.
+TIE,Titanium Metals,combination,"history December 21, 2012",TIE was acquired by Precision Cast Parts.
+TMK,Torchmark,rename,change list 2019,GL
+TSS,TSYS,combination,"history September 23, 2019",Global Payments acquired TSS.
+TWC,Time Warner Cable,combination,"history May 18, 2016",Time Warner Cable was acquired by Charter.
+TWX,Time Warner,combination,"history June 20, 2018",AT&T acquired Time Warner.
+VIAB,Viacom,combination,"history December 5, 2019",CBS acquired Viacom to form ViacomCBS.
+WCG,WellCare,combination,"history January 28, 2020",Centene acquired Wellcare.
+WFM,Whole Foods Market,combination,"history August 29, 2017",Amazon acquired Whole Foods Market.
+WIN,Windstream Communications,inactive,"history April 7, 2015",Windstream restructuring
+XL,XL Group,combination,"history September 14, 2018",XL was acquired by Axa.
