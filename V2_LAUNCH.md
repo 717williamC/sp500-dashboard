@@ -1,6 +1,6 @@
 # IndexScope V2 launch runbook
 
-> **Superseded hosting instructions.** Use [OWNER_HOSTING.md](OWNER_HOSTING.md) for all deployment, access, credential and activation steps. The current package has no public Pages publisher. The original reviewed build and offline verification below remain the baseline.
+> **Updated staging instructions** — see [FEATURE_PARITY.md](FEATURE_PARITY.md). The simplified Pages package is staged only. Use --owner explicitly for the separate authenticated alternative. Neither route is active. The reviewed December 14 baseline below predates the restored report.
 
 Prepared from quant-dashboard-v2 at e38d17a on 2026-12-15. Local release candidate only. No active V2 schedule, external repository creation, deployment, Quant Lab access or prospective recording.
 
@@ -56,7 +56,7 @@ bash operational/prepare.sh ../work/v2state ../work/v2runner
 
 Open v2html/index.html directly in a browser. Keep the versions directory alongside it. Only the generated HTML tree is intended for serving. The package script created a private runner directory and reproduced the root bytes from its own minimal app. Keep v2state including hidden inventory and marker files, v2feed, v2feed.pins and a separate encrypted backup private. The exact original seed files are local. Later runs retain hashes, normalized JSON and rendered snapshots, not original HTML input bytes.
 
-After approval, initialize only the contents of v2runner in the new private repository on its own default branch named main. Its .github/workflows/close.yml comes from operational/refresh.yml.example, inert in the source checkout. Protect access, disable untrusted PR execution, review pinned actions and dependency versions, enable Actions write only for the private state commit, and set V2_ENABLED=yes. Dispatch package first with publication disabled, verify the private state, then rehearse daily. After separate public approval initialize an empty dedicated gh-pages branch, configure branch Pages, HTTPS, V2_PAGES_WRITE and PUBLIC_PAGES_APPROVED=yes. Dispatch package. Confirm the Pages deployment separately, fetch the final URL, compare its SHA-256 with state/index.html and check dates, source history, warnings and navigation in a signed-out browser. A successful push alone does not verify hosting. Never upload runner state, feed files, logs or credentials.
+After approval, initialize only the contents of v2runner in the new private repository on its own default branch named main. Its .github/workflows/close.yml comes from operational/pages.yml.example, inert in the source checkout. Protect access, disable untrusted PR execution, review pinned actions and dependency versions, enable Actions write only for the private state commit, and set V2_ENABLED=yes. Dispatch package first with publication disabled, verify the private state, then rehearse daily. After separate public approval initialize an empty dedicated gh-pages branch, configure branch Pages, HTTPS, V2_PAGES_WRITE and PUBLIC_PAGES_APPROVED=yes. Dispatch package. Confirm the Pages deployment separately, fetch the final URL, compare its SHA-256 with state/index.html and check dates, source history, warnings and navigation in a signed-out browser. A successful push alone does not verify hosting. Never upload runner state, feed files, logs or credentials.
 
 ## Daily operation
 

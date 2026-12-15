@@ -22,7 +22,7 @@ Prepared December 15, 2026 against the [reviewed release](https://github.com/717
 2. From the development checkout use Python 3.12 with requirements-test.txt. Run the following with a new destination outside the repo and the original private state including dotfiles. Do not use the earlier public runner template. Do not copy the original checkout, its git history, other workflows, raw feed or logs.
 
 ~~~sh
-bash operational/prepare.sh ../work/v2state ../work/private-runner
+bash operational/prepare.sh ../work/v2state ../work/private-runner --owner
 cd ../work/private-runner/owner
 npm ci --ignore-scripts --no-audit --no-fund
 node --test test.mjs

@@ -13,6 +13,7 @@ import tempfile
 
 from dashboard_v2 import build as ui, contracts as c
 from research import discovery
+from .library import library, extend
 from .movement import changes as movement
 from .export import SourceUnavailable, BASE, exports, frozen_pins, pack, require
 
@@ -83,12 +84,24 @@ def render(data):
     app = replace_once(
         app, "age > limit ||", "(limit === 4 && pastDeadline()) || age > limit ||"
     )
+    research = (ui.HERE / "research.js").read_text()
+    css = (BASE / "history.css").read_text()
+    if "library" in data:
+        app, research = extend(app, research, replace_once)
+        research = "\n".join(
+            [
+                (BASE / "weekly.js").read_text(),
+                (BASE / "tools.js").read_text(),
+                research,
+            ]
+        )
+        css += (BASE / "weekly.css").read_text()
     js = "\n".join(
         [
             "function pastDeadline(){return Date.now() >= Date.parse(D.monitor.current.deadline)}",
             app,
             (ui.HERE / "discovery.js").read_text(),
-            (ui.HERE / "research.js").read_text(),
+            research,
             (BASE / "history.js").read_text(),
         ]
     )
@@ -107,7 +120,7 @@ def render(data):
         ),
         (
             "@CSS@",
-            (ui.HERE / "style.css").read_text() + (BASE / "history.css").read_text(),
+            (ui.HERE / "style.css").read_text() + css,
         ),
         ("@JS@", js),
         ("@DATA@", ui.encode(data)),
@@ -287,6 +300,10 @@ def stage(root, folder, pins, tracker, previous, receipt=None):
                 "export.py",
                 "history.js",
                 "history.css",
+                "library.py",
+                "weekly.js",
+                "weekly.css",
+                "tools.js",
                 "schedule.py",
                 "movement.py",
                 "launch.py",
@@ -313,6 +330,7 @@ def stage(root, folder, pins, tracker, previous, receipt=None):
     for row in cohorts:
         row["maturity"] = ui.maturity(row, d["months"])
     d.update(
+        library=library(d, docs),
         experimental=report,
         cohorts=cohorts,
         provenance=sources,
