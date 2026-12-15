@@ -54,3 +54,45 @@ class Adapter(unittest.TestCase):
         self.assertEqual(data["watchTotal"], 69)
         self.assertEqual(len(data["watch"]), 40)
         self.assertTrue(all(len(value) == 64 for value in data["hashes"].values()))
+
+    def test_provenance(self):
+        import hashlib
+        data = combine(json.loads((HERE / "snapshot.json").read_text()), HERE.parent)
+        self.assertEqual(len(data["provenance"]), 6)
+        for entry in data["provenance"]:
+            self.assertTrue(entry["date"] and entry["schema"] and entry["count"] > 0)
+            if entry["file"].endswith(".json"):
+                digest = hashlib.sha256((HERE.parent / entry["file"]).read_bytes()).hexdigest()
+                self.assertEqual(entry["sha"], digest)
+
+    def test_aligned_watchlist(self):
+        from dashboard_v2.build import reconstruct
+        data = json.loads((HERE / "snapshot.json").read_text())
+        full = reconstruct(data)
+        self.assertEqual(len(full), 69)
+        self.assertEqual([r["t"] for r in full[:40]], [r["t"] for r in data["watch"]])
+        self.assertTrue(all(r["origin"] == "Reconstructed" for r in full[40:]))
+        self.assertEqual(reconstruct(dict(data, watchTotal=68)), [])
+        self.assertEqual(reconstruct(dict(data, fundamental=None)), [])
+        self.assertEqual(reconstruct(dict(data, rules={})), [])
+        data["watch"][0]["score"] = 0
+        self.assertEqual(reconstruct(data), [])
+
+    def test_bad_ticker_and_score(self):
+        data = json.loads((HERE / "snapshot.json").read_text())
+        with self.assertRaises(ValueError):
+            combine(dict(data, equities=data["equities"]*2), HERE.parent)
+        data["equities"][0]["sc"] = True
+        with self.assertRaises(ValueError):
+            combine(data, HERE.parent)
+
+    def test_tracker_identity(self):
+        from dashboard_v2.build import maturity
+        data = json.loads((HERE / "snapshot.json").read_text())
+        cohort = combine(data, HERE.parent)["cohorts"][0]
+        self.assertEqual(cohort["maturity"]["6M"], "Pending · 2/126 sessions")
+        for other in [dict(cohort, date=None), dict(cohort, picks=[])]:
+            self.assertEqual(maturity(other, data["months"])["3M"], "Unverified")
+        data["months"][0]["3M"]["done"] = True
+        self.assertEqual(maturity(cohort, data["months"])["3M"], "Unverified")
+        self.assertNotIn("basket", str(data["months"]))

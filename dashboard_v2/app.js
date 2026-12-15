@@ -111,6 +111,14 @@ $("sources").onclick = () =>
   modal(
     "Data status",
     feeds.map((f, i) => '<p class="line">' + stamp(i) + "</p>").join("") +
+      D.provenance
+        .map(
+          (
+            r,
+          ) => `<details><summary>${esc(r.file)} · ${fmt(r.count)} ${esc(r.unit)}</summary>
+      <p>${esc(r.date)} · ${esc(r.schema)}</p>SHA-256 <code>${esc(r.sha)}</code></details>`,
+        )
+        .join("") +
       "<p>Frozen local exports. Age in UTC calendar days. Stale after 4 days for daily sources, 10 for weekly and SEC, 40 for monthly. Tracking uses the latest cohort date. Event study uses the window end. Recent does not guarantee complete coverage.</p>",
   );
 let selected = "SPY",
@@ -209,22 +217,12 @@ function overview() {
      .map((r) => meter(r.s, r.a200))
      .join("") || NA
  }</article></div>
- <article class="panel"><h2>Weekly briefing</h2><p>${stamp(4)} · Generated commentary, unverified</p>${
+ ${intelligence()}<article class="panel"><h2>Weekly briefing</h2><p>${stamp(4)} · Generated commentary, unverified</p>${
    list(D.weekly.summary)
      .slice(0, 3)
      .map((s) => "<p>" + esc(s) + "</p>")
      .join("") || NA
  }</article>`;
-}
-function drill(t) {
-  const tech = D.equities.find((r) => r.t === t),
-    fund = D.funds.find((r) => r.t === t);
-  modal(
-    t + " · " + (tech?.n || fund?.name || NA),
-    `<p>${stamp(0)}</p>Close ${money(tech?.c)} · RSI ${fmt(tech?.rsi)} · Legacy Buy Score ${fmt(tech?.sc)}
- <p>${stamp(2)}</p>Fiscal period ${esc(fund?.period)} · P/E ${fmt(fund?.pe)}
- <p>Separate snapshots by ticker. Factor contributions and rank history unavailable.</p>`,
-  );
 }
 const techCols = {
   t: "Ticker",
@@ -245,6 +243,7 @@ const watchCols = {
   Q: "Quality",
   S: "Strength",
 };
+const opportunityFilters = { sector: "", floor: "", query: "" };
 function table(data, cols) {
   const keys = Object.keys(cols);
   let sort = "",
@@ -253,6 +252,22 @@ function table(data, cols) {
     '<div class="between"><input type="search" id="query" aria-label="Filter rows" placeholder="Filter rows…"><span id="count" aria-live="polite"></span></div><div class="scroll" tabindex="0"><table><caption></caption><thead></thead><tbody></tbody></table></div>';
   const root = $("table").querySelector("table");
   root.caption.textContent = document.querySelector("h1").textContent;
+  const filtered = cols.mp !== undefined;
+  if (filtered) {
+    const sectors = [...new Set(data.map((r) => r.s).filter(Boolean))].sort();
+    $("table").insertAdjacentHTML(
+      "afterbegin",
+      formula +
+        `<div id="filters" class="tools">
+    <label>Sector <select id="sector"><option value="">All sectors</option>${sectors.map((s) => "<option>" + esc(s) + "</option>").join("")}</select></label>
+    <label>Minimum legacy score<input type="number" min="0" max="100" id="floor" placeholder="0–100"></label>
+    <span>Open a ticker to compare companies.</span></div>`,
+    );
+    for (const k of Object.keys(opportunityFilters))
+      $(k).value = opportunityFilters[k];
+    $("sector").onchange = draw;
+    $("floor").oninput = draw;
+  }
   function draw() {
     let rows = data.filter((r) =>
       keys.some((k) =>
@@ -261,6 +276,15 @@ function table(data, cols) {
           .includes($("query").value.trim().toLowerCase()),
       ),
     );
+    if (filtered)
+      for (const k of Object.keys(opportunityFilters))
+        opportunityFilters[k] = $(k).value;
+    if (filtered)
+      rows = rows.filter(
+        (r) =>
+          (!$("sector").value || r.s === $("sector").value) &&
+          r.sc >= Number($("floor").value),
+      );
     if (sort)
       rows.sort((a, b) => {
         const x = a[sort],
@@ -320,6 +344,7 @@ const sectorCols = {
   rk: "Rotation rank",
   c: "Close",
   r1: "21d %",
+  relative: "21d vs SPY · pp",
   r3: "63d %",
   r12: "252d %",
 };
@@ -344,6 +369,26 @@ const models = [
   "Defensive Compounders",
 ];
 function render() {
+  if (location.hash.startsWith("#company/")) {
+    let names = [];
+    try {
+      names = location.hash.slice(9).split("/").map(decodeURIComponent);
+    } catch {}
+    document
+      .querySelectorAll("nav a")
+      .forEach((a) => a.setAttribute("aria-current", "false"));
+    if (
+      names.length >= 1 &&
+      names.length <= 2 &&
+      names.every((t) => symbols.includes(t))
+    )
+      company(names);
+    else
+      $("content").innerHTML =
+        '<h1>Company unavailable</h1><a href="#opportunities">Top Opportunities</a>';
+    window.scrollTo(0, 0);
+    return;
+  }
   let i = routes.indexOf(location.hash.slice(1));
   if (i < 0) i = 0;
   document
@@ -382,9 +427,28 @@ function render() {
       groups([
         [
           "Legacy Buy Score",
-          legacy,
-          techCols,
+          legacy.map((r) => ({
+            ...r,
+            Quality: fundamental.get(r.t)?.Quality,
+            Value: fundamental.get(r.t)?.Value,
+            Strength: fundamental.get(r.t)?.Strength,
+            Growth: fundamental.get(r.t)?.Growth,
+          })),
+          {
+            t: "Ticker",
+            n: "Company",
+            sc: "Legacy Buy Score",
+            mp: "Momentum pctile",
+            pp: "Pullback pctile",
+            s: "Sector",
+            Quality: "Quality",
+            Value: "Value",
+            Strength: "Strength",
+            Growth: "Growth",
+          },
           stamp(0) +
+            " · " +
+            stamp(2) +
             " · All scored names. Legacy uptrend filter with equal momentum and pullback percentile weights. Scores are not probabilities.",
         ],
         [
@@ -398,7 +462,22 @@ function render() {
             D.watch.length +
             " of " +
             (D.watchTotal ?? NA) +
-            " published qualifiers. Separate watch score.",
+            " published qualifiers. Partial export. Separate watch score.",
+        ],
+        [
+          "Reconstructed watchlist",
+          D.reconstructed,
+          { ...watchCols, origin: "Evidence" },
+          D.reconstructed.length
+            ? stamp(5) +
+              " · " +
+              D.reconstructed.length +
+              " rule matches. " +
+              D.watch.length +
+              " published, " +
+              (D.reconstructed.length - D.watch.length) +
+              " reconstructed only. No independent confirmation of remaining identities."
+            : "Unavailable · Rule or source reconciliation incomplete.",
         ],
         [
           "Insider screen",
@@ -458,9 +537,16 @@ function render() {
           "Sector ETFs",
           D.etfs
             .filter((r) => r.g === "Sector")
+            .map((r) => ({
+              ...r,
+              relative:
+                num(r.r1) && num(etf("SPY").r1)
+                  ? Number((r.r1 - etf("SPY").r1).toFixed(1))
+                  : null,
+            }))
             .sort((a, b) => (a.rk ?? Infinity) - (b.rk ?? Infinity)),
           sectorCols,
-          "Legacy rotation rank · Mean of 63, 126 and 252-session returns. ETF changes are descriptive, before trading costs. No relative benchmark.",
+          "Legacy rotation rank · Mean of 63, 126 and 252-session returns. ETF changes are descriptive, before trading costs. 21d vs SPY subtracts the rounded SPY return.",
         ],
         [
           "Sector breadth",
@@ -489,30 +575,17 @@ function render() {
       break;
     case 6:
       $("body").innerHTML =
-        `<article class="panel"><h2>Legacy technical event study</h2><p class="warning">Retrospective research only · ${esc(D.period)} · 63 sessions from the next session’s close. Gross observations before costs. Net results unavailable. Overlapping windows and incomplete delisting histories limit coverage.</p><p>Benchmark: all eligible stock-days with resolved windows (${pct(D.baseline)}). Unmatched dates. Edge is a percentage-point difference. No portfolio simulation.</p><div id="table"></div></article>`;
+        `<article class="panel"><h2>Legacy technical event study</h2><p class="warning">Retrospective research only · ${esc(D.period)} · 63 sessions from the next session’s close. Gross observations before costs. Net results unavailable. Overlapping windows and incomplete delisting histories limit coverage and can introduce survivorship bias.</p><p>Benchmark: all eligible stock-days with resolved windows (${pct(D.baseline)}). Legacy pooled difference = signal mean minus this unconditional baseline, in percentage points. Dates are not matched. Gross events cannot be interpreted as investable portfolio returns.</p><div id="table"></div></article>`;
       table(D.events, {
         signal: "Signal",
         n: "Observations",
         avg: "Mean %",
         win: "Win %",
-        edge: "Edge pp",
+        edge: "Legacy pooled difference (pp)",
       });
       break;
     case 7:
-      $("body").innerHTML =
-        `<article class="panel"><h2>Recorded insider cohorts</h2><p>Frozen snapshots · Intended comparisons against SPY and RSP at 3 and 6 months. Execution and maturity unverified. Gross and net outcomes unavailable.</p><div id="table"></div></article>`;
-      table(
-        D.cohorts.flatMap((c) =>
-          c.picks.map((p) => ({ ...p, date: c.date, rule: c.rule })),
-        ),
-        {
-          date: "Snapshot",
-          rule: "Rule",
-          t: "Ticker",
-          insiders: "Insiders",
-          total: "Reported USD",
-        },
-      );
+      tracking();
       break;
   }
   window.scrollTo(0, 0);
@@ -520,7 +593,11 @@ function render() {
 function menu(open) {
   $("rail").classList.toggle("open", open);
   $("menu").setAttribute("aria-expanded", open);
-  if (open) document.querySelector("nav a[aria-current=page]").focus();
+  if (open)
+    (
+      document.querySelector("nav a[aria-current=page]") ||
+      document.querySelector("nav a")
+    ).focus();
 }
 $("menu").onclick = () => menu(!$("rail").classList.contains("open"));
 document.addEventListener("click", (e) => {
@@ -536,6 +613,5 @@ document.addEventListener("keydown", (e) => {
 });
 window.onhashchange = () => {
   render();
-  $("content").focus();
+  $("content").focus({ preventScroll: true });
 };
-render();

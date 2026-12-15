@@ -27,6 +27,7 @@ const fs = require("node:fs");
         fullPage: true,
       });
       await page.click("#sources");
+      assert.equal(await page.locator("dialog code").count(), 7);
       assert.match(await page.innerText("dialog"), /SEC cache/);
       await page.keyboard.press("Escape");
       await page.click('[data-etf="QQQ"]');
@@ -63,14 +64,81 @@ const fs = require("node:fs");
           await page.fill("#query", "MMM");
           await page.click("th button");
           await page.click('button[data-t="MMM"]');
-          assert.match(await page.innerText("dialog"), /Legacy Buy Score/);
+          await page.waitForSelector("#primary");
+          assert.match(await page.innerText("#content"), /Legacy Buy Score/);
+          assert.equal(await page.inputValue("#primary"), "MMM");
+          await page.fill("#primary", "MPC");
+          await page.press("#primary", "Enter");
+          await page.waitForFunction(
+            () =>
+              location.hash === "#company/MPC" &&
+              document.querySelector("h1").textContent.startsWith("MPC"),
+          );
+          await page.fill("#peer", "CVX");
+          await page.press("#peer", "Enter");
+          await page.waitForSelector("#content h1:text('Company comparison')");
+          assert.equal(await page.locator(".research").count(), 4);
+          assert(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth,
+            ),
+            "company overflow",
+          );
+          await page.click('[data-hint="RSI (14)"]');
+          assert.match(
+            await page.innerText("dialog"),
+            /relative strength index/,
+          );
           await page.keyboard.press("Escape");
+          await page.evaluate(() => window.scrollTo(0, 0));
+          await page.mouse.move(1, 1);
+          await page.screenshot({
+            path: path.resolve(__dirname, "dist", "compare-" + width + ".png"),
+            fullPage: true,
+          });
+          await page.click(".research a:text('CVX')");
+          await page.waitForFunction(() =>
+            document.querySelector("h1").textContent.startsWith("CVX"),
+          );
+          if (width < 1140) await page.click("#menu");
+          await page.click('nav a[href="#technical"]');
           await page.selectOption("#group", { label: "Golden Cross" });
         }
         if (id === "opportunities") {
+          await page.selectOption("#sector", { label: "Energy" });
+          await page.fill("#floor", "92");
+          assert((await page.locator("tbody tr").count()) >= 2);
+          assert(
+            await page
+              .locator("tbody tr")
+              .evaluateAll((rows) =>
+                rows.every(
+                  (r) =>
+                    r.cells[5].innerText === "Energy" &&
+                    +r.cells[2].innerText >= 92,
+                ),
+              ),
+          );
+          await page.selectOption("#group", {
+            label: "Reconstructed watchlist",
+          });
+          assert.equal(await page.locator("tbody tr").count(), 69);
+          assert.equal(
+            await page.locator("tbody tr:has-text('Reconstructed')").count(),
+            29,
+          );
           await page.selectOption("#group", { label: "Watchlist" });
           assert.match(await page.innerText("#note"), /published qualifiers/);
         }
+        if (id === "lab")
+          assert.match(
+            await page.innerText("#body"),
+            /Legacy pooled difference/,
+          );
+        if (id === "record")
+          assert.match(await page.innerText("#body"), /Pending · 2\/63/);
+        if (id === "sectors")
+          assert.match(await page.innerText("#body"), /21d vs SPY/);
         if (id === "models")
           assert.equal(await page.locator(".models article").count(), 6);
         if (id === "lab")
@@ -125,6 +193,13 @@ const fs = require("node:fs");
         );
         assert.equal(await page.evaluate(() => status(null, 1)), "Undated");
         assert.equal(await page.evaluate(() => status(null, 0)), "Missing");
+        await page.evaluate(() => (location.hash = "#company/MMM"));
+        await page.waitForSelector("#primary");
+        assert.match(await page.innerText("#content"), /Stale/);
+        assert.match(
+          await page.innerText(".research:first-child"),
+          /Unavailable/,
+        );
       }
       assert.deepEqual(errors, []);
       await page.close();

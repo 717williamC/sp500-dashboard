@@ -486,3 +486,125 @@ dialog::backdrop {
     height: 65px;
   }
 }
+.tools,
+.tools form,
+.signals {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 14px;
+}
+.tools form {
+  gap: 6px;
+}
+.tools label {
+  font-size: 13px;
+  color: var(--muted);
+}
+.tools input {
+  display: block;
+  width: 145px;
+  margin-top: 4px;
+}
+.tools button {
+  background: var(--teal);
+  color: white;
+  padding: 10px 14px;
+  border-radius: 8px;
+}
+.guide {
+  margin: 12px 0 16px;
+}
+.guide summary {
+  cursor: pointer;
+  color: var(--teal);
+  font-weight: bold;
+}
+.research table {
+  white-space: normal;
+  table-layout: fixed;
+}
+.research th,
+.research td {
+  position: static;
+  overflow-wrap: anywhere;
+  padding: 10px 5px;
+  text-align: right;
+}
+.research tbody th {
+  background: white;
+  font-weight: normal;
+  color: var(--muted);
+}
+.research th:first-child {
+  text-align: left;
+  width: 44%;
+}
+.research h2 {
+  margin: 0 0 12px;
+}
+.context {
+  margin-bottom: 18px;
+}
+.signals {
+  align-items: stretch;
+  gap: 10px;
+}
+.signals div {
+  flex: 1 1 165px;
+  background: #f1f6fa;
+  border-radius: 8px;
+  padding: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.signals strong {
+  display: block;
+  font-size: 17px;
+  color: var(--ink);
+}
+.cohort {
+  padding: 16px 0;
+  border-top: 1px solid var(--edge);
+}
+#filters {
+  margin: 12px 0;
+}
+#filters select {
+  max-width: 100%;
+}
+#filters label {
+  max-width: 100%;
+}
+#detail code {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 560px) {
+  .research td,
+  .research th {
+    font-size: 12px;
+  }
+  .research th:first-child {
+    width: 38%;
+  }
+  .tools input {
+    width: 135px;
+  }
+  .tools button {
+    padding: 10px;
+  }
+}
+.hint {
+  text-align: left;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+.companies {
+  margin-bottom: 14px;
+}
+.companies div {
+  border-left: 3px solid var(--teal);
+}
+.companies strong {
+  margin-top: 5px;
+}
