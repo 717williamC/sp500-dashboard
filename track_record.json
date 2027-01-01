@@ -27,6 +27,35 @@
      "total": 63718
     }
    ]
+  },
+  {
+   "month": "2027-01",
+   "date": "2026-12-31",
+   "rule": "ins_quality_trend",
+   "suggested": true,
+   "on_hold": false,
+   "picks": [
+    {
+     "t": "PLTR",
+     "insiders": 1,
+     "total": 122253519
+    },
+    {
+     "t": "APA",
+     "insiders": 1,
+     "total": 1142700
+    },
+    {
+     "t": "ECL",
+     "insiders": 1,
+     "total": 184875
+    },
+    {
+     "t": "URI",
+     "insiders": 1,
+     "total": 150086
+    }
+   ]
   }
  ]
 }
