@@ -270,5 +270,81 @@
   ],
   "model": "claude-sonnet-5-5",
   "made": "2026-12-26"
+ },
+ "2026-12-31": {
+  "events": [
+   {
+    "title": "Fed minutes point to more rate hikes in 2027",
+    "text": "Minutes of the Fed's Dec. 8-9 meeting were released Dec. 30. CNBC said they confirmed investor expectations for more rate hikes in 2027, and AP said the stock slide accelerated after the release. Short-term Treasury yields eased that day.",
+    "sources": [
+     {
+      "url": "https://www.cnbc.com/2026/12/31/treasury-yields-iran-war.html",
+      "title": "10-year Treasury yield jumps to 5.2% to end 2026 as oil rallies on Iran report"
+     },
+     {
+      "url": "https://www.usnews.com/news/business/articles/2026-12-30/tokyo-and-some-other-asian-markets-are-closed-for-a-holiday-while-those-that-are-open-trade-mixed",
+      "title": "Markets Slides, Oil Prices Soar and Treasury Yields Tick Higher to Close Out a Turbulent 2026"
+     }
+    ]
+   },
+   {
+    "title": "Report of possible US strikes on Iran lifts oil and yields",
+    "text": "On Dec. 31 The New York Times reported that the White House is weighing new strikes on Iran. AP and CNBC said oil jumped on the report, with WTI up 5.9% to $80.87 and Brent up about 7%. The 10-year Treasury yield rose more than 14 basis points to about 5.2%, and CNBC noted it was the first year-end close above 5% since 2001.",
+    "sources": [
+     {
+      "url": "https://www.cnbc.com/2026/12/31/treasury-yields-iran-war.html",
+      "title": "10-year Treasury yield jumps to 5.2% to end 2026 as oil rallies on Iran report"
+     },
+     {
+      "url": "https://www.usnews.com/news/business/articles/2026-12-30/tokyo-and-some-other-asian-markets-are-closed-for-a-holiday-while-those-that-are-open-trade-mixed",
+      "title": "Markets Slides, Oil Prices Soar and Treasury Yields Tick Higher to Close Out a Turbulent 2026"
+     }
+    ]
+   },
+   {
+    "title": "Trump imposes 15% tariff on refined copper",
+    "text": "A proclamation signed Dec. 30 sets a 15% tariff on imported refined copper from Jan. 1, 2027, rising to 30% in 2028. NBC News reported that copper ended Dec. 31 up 10%, its biggest one-day gain since July 2025, and that Freeport-McMoRan shares rose more than 12%.",
+    "sources": [
+     {
+      "url": "https://nbcnews.com/business/markets/trump-copper-tariffs-oil-iran-markets-rcna617217",
+      "title": "S&P stock index ends year on four-month losing streak for first time since 1941"
+     },
+     {
+      "url": "https://news.jkn.co.kr/editions/english/post/1217358",
+      "title": "Freeport-McMoRan Jumps Nearly 13% as Trump Proclamation Sets Copper Tariffs"
+     }
+    ]
+   },
+   {
+    "title": "Initial jobless claims rise to 188,000",
+    "text": "The Labor Department reported on Dec. 31 that initial claims rose by 6,000 to 188,000 in the week ended Dec. 26. That was below the 190,000 economists expected. Continuing claims slipped to 1.637 million, and Bloomberg noted that cyberattacks on state unemployment systems are clouding the data.",
+    "sources": [
+     {
+      "url": "https://www.bloomberg.com/news/articles/2026-12-31/us-initial-jobless-claims-muted-at-188-000-in-christmas-week",
+      "title": "Initial Jobless Claims in US Reach 188,000, Below Economist Forecasts - Bloomberg"
+     },
+     {
+      "url": "https://stockanalysis.com/news/jobless-claims-december-31-2026/",
+      "title": "US jobless claims rise from 182,000 to 188,000 in Christmas week"
+     },
+     {
+      "url": "https://finance.biggo.com/news/4f84a75f-9af7-4c1e-a009-b91bd513cb45",
+      "title": "U.S. jobless claims edge up to 188,000, still below forecasts \u2014 BigGo Finance"
+     }
+    ]
+   },
+   {
+    "title": "Weak 7-year Treasury auction keeps 10-year yield above 5%",
+    "text": "A market briefing reported that the $44B 7-year note sale priced at a 4.985% high yield, with the largest tail since December 2023 and a 5-year-low bid-to-cover ratio of 2.296. The 10-year yield was around 5.06% on Dec. 30.",
+    "sources": [
+     {
+      "url": "https://alertsify.com/blog/daily-briefing-2026-12-30",
+      "title": "Market Briefing Dec 30, 2026: Futures, Yields and Fed Minutes"
+     }
+    ]
+   }
+  ],
+  "model": "claude-sonnet-5-5",
+  "made": "2027-01-02"
  }
 }
